@@ -4,347 +4,158 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Logton — Recebimento & CQ</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <style>
-/* ============================================================
-   LOGTON DASHBOARD — Recebimento & CQ
-   Integração Google Sheets via Apps Script Web App
-   ============================================================ */
-
 :root {
-  --blue:    #1D4ED8;
-  --blue-lt: #EFF6FF;
-  --teal:    #0F766E;
-  --teal-lt: #F0FDFA;
-  --amber:   #B45309;
-  --amber-lt:#FFFBEB;
-  --red:     #B91C1C;
-  --red-lt:  #FEF2F2;
-  --green:   #15803D;
-  --green-lt:#F0FDF4;
-  --purple:  #6D28D9;
-  --purple-lt:#F5F3FF;
-  --gray:    #374151;
-  --gray-lt: #F9FAFB;
+  --blue:#1D4ED8;--blue-lt:#EFF6FF;--teal:#0F766E;--teal-lt:#F0FDFA;
+  --amber:#B45309;--amber-lt:#FFFBEB;--red:#B91C1C;--red-lt:#FEF2F2;
+  --green:#15803D;--green-lt:#F0FDF4;--purple:#6D28D9;--purple-lt:#F5F3FF;
+  --bg:#F3F4F6;--surface:#FFFFFF;--border:rgba(0,0,0,.08);--border2:rgba(0,0,0,.14);
+  --text:#111827;--muted:#6B7280;--radius:10px;
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+  --shadow:0 1px 3px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{font-size:14px;}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;}
+.app{display:flex;flex-direction:column;height:100vh;overflow:hidden;}
 
-  --bg:      #F3F4F6;
-  --surface: #FFFFFF;
-  --border:  rgba(0,0,0,.08);
-  --border2: rgba(0,0,0,.14);
-  --text:    #111827;
-  --muted:   #6B7280;
-  --radius:  10px;
-  --font:    'DM Sans', sans-serif;
-  --mono:    'DM Mono', monospace;
-  --shadow:  0 1px 3px rgba(0,0,0,.07), 0 1px 2px rgba(0,0,0,.04);
-}
+/* TOPBAR */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;z-index:10;}
+.topbar-left{display:flex;align-items:center;gap:12px;}
+.logo-mark{width:30px;height:30px;border-radius:7px;background:#1B3A6B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;}
+.logo-name{font-size:14px;font-weight:600;}
+.logo-sep{color:var(--border2);font-size:18px;}
+.logo-sub{font-size:12px;color:var(--muted);}
+.topbar-right{display:flex;align-items:center;gap:8px;}
+.topbar-date{font-size:11px;color:var(--muted);}
+.sync-indicator{display:flex;align-items:center;gap:5px;font-size:11px;padding:4px 10px;border-radius:20px;background:var(--bg);border:1px solid var(--border);}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--green);}
+.sync-dot.syncing{background:var(--blue);animation:pulse 1s infinite;}
+.sync-dot.error{background:var(--red);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.btn-sync{display:flex;align-items:center;gap:5px;padding:5px 12px;border-radius:8px;font-size:11px;font-weight:500;font-family:var(--font);border:1px solid var(--border2);background:var(--surface);cursor:pointer;color:var(--text);}
+.btn-sync:hover{background:var(--bg);}
 
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { font-size: 14px; }
-body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; }
+/* TABS */
+.tabbar{display:flex;background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;flex-shrink:0;overflow-x:auto;}
+.tabbar::-webkit-scrollbar{display:none;}
+.tab{padding:10px 16px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;font-family:var(--font);transition:color .15s;}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue);}
+.tab-badge{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:8px;background:var(--red);color:#fff;font-size:9px;font-weight:600;margin-left:5px;}
 
-/* ── LAYOUT ── */
-.app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+/* MAIN */
+.main{flex:1;overflow-y:auto;padding:16px 20px 32px;}
+.panel{display:none;}
+.panel.active{display:block;}
 
-/* ── TOPBAR ── */
-.topbar {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0 20px; height: 52px;
-  background: var(--surface); border-bottom: 1px solid var(--border);
-  flex-shrink: 0; z-index: 10;
-}
-.topbar-left { display: flex; align-items: center; gap: 12px; }
-.logo-mark {
-  width: 30px; height: 30px; border-radius: 7px;
-  background: #1B3A6B; color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 600; letter-spacing: -.3px;
-}
-.logo-name { font-size: 14px; font-weight: 600; }
-.logo-sep { color: var(--border2); font-size: 18px; }
-.logo-sub { font-size: 12px; color: var(--muted); }
-.topbar-right { display: flex; align-items: center; gap: 10px; }
-.topbar-date { font-size: 12px; color: var(--muted); }
-.user-chip {
-  display: flex; align-items: center; gap: 6px;
-  padding: 4px 10px; border-radius: 20px;
-  background: var(--gray-lt); font-size: 12px; cursor: pointer;
-  border: 1px solid var(--border);
-}
-.user-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+/* CARDS */
+.card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);box-shadow:var(--shadow);overflow:hidden;margin-bottom:12px;}
+.card-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.card-title{font-size:13px;font-weight:600;}
+.card-body{padding:14px 16px;}
 
-/* ── TABS ── */
-.tabbar {
-  display: flex; gap: 0;
-  background: var(--surface); border-bottom: 1px solid var(--border);
-  padding: 0 20px; flex-shrink: 0; overflow-x: auto;
-}
-.tabbar::-webkit-scrollbar { display: none; }
-.tab {
-  padding: 10px 16px; font-size: 12px; font-weight: 500;
-  color: var(--muted); cursor: pointer; border: none; background: none;
-  border-bottom: 2px solid transparent; margin-bottom: -1px;
-  white-space: nowrap; font-family: var(--font);
-  transition: color .15s;
-}
-.tab:hover { color: var(--text); }
-.tab.active { color: var(--blue); border-bottom-color: var(--blue); }
-.tab-badge {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 16px; height: 16px; border-radius: 8px;
-  background: var(--red); color: #fff;
-  font-size: 9px; font-weight: 600; margin-left: 5px;
-}
+/* KPI */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;}
+.kpi{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:14px;position:relative;overflow:hidden;}
+.kpi::after{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,var(--blue));border-radius:3px 0 0 3px;}
+.kpi-label{font-size:11px;color:var(--muted);margin-bottom:5px;}
+.kpi-val{font-size:22px;font-weight:600;font-family:var(--mono);line-height:1;}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:3px;}
 
-/* ── MAIN CONTENT ── */
-.main { flex: 1; overflow-y: auto; padding: 16px 20px 32px; }
+/* GRID */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.sh{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:16px 0 8px;}
 
-/* ── PANELS ── */
-.panel { display: none; }
-.panel.active { display: block; }
+/* TABLE */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+thead th{text-align:left;padding:8px 12px;font-size:11px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap;background:#F9FAFB;}
+tbody td{padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:middle;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover{background:#F9FAFB;}
 
-/* ── CARDS ── */
-.card {
-  background: var(--surface); border-radius: var(--radius);
-  border: 1px solid var(--border); box-shadow: var(--shadow);
-  overflow: hidden;
-}
-.card-header {
-  padding: 14px 16px 10px;
-  border-bottom: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: space-between;
-}
-.card-title { font-size: 13px; font-weight: 600; }
-.card-body { padding: 14px 16px; }
+/* PILLS */
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;}
+.pill-ok{background:var(--green-lt);color:var(--green);}
+.pill-warn{background:var(--amber-lt);color:var(--amber);}
+.pill-danger{background:var(--red-lt);color:var(--red);}
+.pill-blue{background:var(--blue-lt);color:var(--blue);}
+.pill-purple{background:var(--purple-lt);color:var(--purple);}
+.pill-gray{background:#F3F4F6;color:var(--muted);}
+.pill-teal{background:var(--teal-lt);color:var(--teal);}
 
-/* ── KPI STRIP ── */
-.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr)); gap: 10px; margin-bottom: 14px; }
-.kpi {
-  background: var(--surface); border-radius: var(--radius);
-  border: 1px solid var(--border); padding: 14px;
-  position: relative; overflow: hidden;
-}
-.kpi::after {
-  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
-  width: 3px; background: var(--accent, var(--blue));
-  border-radius: 3px 0 0 3px;
-}
-.kpi-label { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
-.kpi-val { font-size: 22px; font-weight: 600; font-family: var(--mono); line-height: 1; }
-.kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
-.delta-up { color: var(--green); font-weight: 500; }
-.delta-down { color: var(--red); font-weight: 500; }
+/* BTN */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:500;font-family:var(--font);cursor:pointer;transition:all .15s;border:1px solid var(--border2);}
+.btn-primary{background:var(--blue);color:#fff;border-color:var(--blue);}
+.btn-primary:hover{background:#1e40af;}
+.btn-ghost{background:transparent;color:var(--text);}
+.btn-ghost:hover{background:var(--bg);}
+.btn-sm{padding:4px 10px;font-size:11px;}
+.btn-danger{background:var(--red);color:#fff;border-color:var(--red);}
+.btn-teal{background:var(--teal);color:#fff;border-color:var(--teal);}
 
-/* ── GRID LAYOUTS ── */
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
-.grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 12px; }
-.mb12 { margin-bottom: 12px; }
-.mb16 { margin-bottom: 16px; }
+/* FORM */
+.form-group{margin-bottom:14px;}
+.form-label{display:block;font-size:12px;font-weight:500;margin-bottom:5px;}
+.form-label span{color:var(--red);}
+.form-input,.form-select,.form-textarea{width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-family:var(--font);font-size:13px;color:var(--text);background:var(--surface);transition:border-color .15s;outline:none;}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,78,216,.1);}
+.form-textarea{resize:vertical;min-height:72px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.form-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+.form-section{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:16px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border);}
 
-/* ── TABLE ── */
-.tbl-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-thead th {
-  text-align: left; padding: 8px 12px;
-  font-size: 11px; font-weight: 500; color: var(--muted);
-  border-bottom: 1px solid var(--border); white-space: nowrap;
-  background: var(--gray-lt);
-}
-tbody td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-tbody tr:last-child td { border-bottom: none; }
-tbody tr:hover { background: var(--gray-lt); }
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px;opacity:0;pointer-events:none;transition:opacity .2s;}
+.modal-overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--surface);border-radius:12px;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);transform:translateY(8px);transition:transform .2s;}
+.modal-overlay.open .modal{transform:translateY(0);}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:1;}
+.modal-title{font-size:15px;font-weight:600;}
+.modal-close{width:28px;height:28px;border-radius:7px;border:1px solid var(--border);background:transparent;font-size:16px;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.modal-close:hover{background:var(--bg);}
+.modal-body{padding:20px;}
+.modal-footer{padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;position:sticky;bottom:0;background:var(--surface);}
 
-/* ── PILLS ── */
-.pill { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
-.pill-ok     { background: var(--green-lt);  color: var(--green);  }
-.pill-warn   { background: var(--amber-lt);  color: var(--amber);  }
-.pill-danger { background: var(--red-lt);    color: var(--red);    }
-.pill-blue   { background: var(--blue-lt);   color: var(--blue);   }
-.pill-purple { background: var(--purple-lt); color: var(--purple); }
-.pill-gray   { background: var(--gray-lt);   color: var(--gray);   }
-.pill-teal   { background: var(--teal-lt);   color: var(--teal);   }
+/* PROGRESS */
+.progress-bg{background:#E5E7EB;border-radius:4px;height:5px;overflow:hidden;}
+.progress-fill{height:100%;border-radius:4px;transition:width .4s;}
 
-/* ── SECTION HEADING ── */
-.sh {
-  font-size: 11px; font-weight: 500; color: var(--muted);
-  text-transform: uppercase; letter-spacing: .6px;
-  margin: 18px 0 10px;
-}
+/* SLA BAR */
+.sla-row{display:flex;align-items:center;gap:8px;margin-bottom:9px;}
+.sla-lbl{font-size:11px;color:var(--muted);width:130px;flex-shrink:0;}
+.sla-pct{font-size:11px;font-family:var(--mono);font-weight:500;width:32px;text-align:right;}
 
-/* ── BTN ── */
-.btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 500;
-  font-family: var(--font); cursor: pointer; transition: all .15s;
-  border: 1px solid var(--border2);
-}
-.btn-primary { background: var(--blue); color: #fff; border-color: var(--blue); }
-.btn-primary:hover { background: #1e40af; }
-.btn-ghost { background: transparent; color: var(--text); }
-.btn-ghost:hover { background: var(--gray-lt); }
-.btn-sm { padding: 4px 10px; font-size: 11px; }
-.btn-danger { background: var(--red); color: #fff; border-color: var(--red); }
-.btn-teal { background: var(--teal); color: #fff; border-color: var(--teal); }
-.btn-teal:hover { background: #0d6b63; }
+/* TOAST */
+.toast-area{position:fixed;bottom:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:8px;}
+.toast{padding:12px 16px;border-radius:10px;font-size:13px;font-weight:500;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.2);animation:toastIn .3s ease;min-width:220px;}
+.toast.success{background:var(--green);}
+.toast.error{background:var(--red);}
+.toast.loading{background:var(--blue);}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 
-/* ── FORM ── */
-.form-group { margin-bottom: 14px; }
-.form-label { display: block; font-size: 12px; font-weight: 500; margin-bottom: 5px; }
-.form-label span { color: var(--red); }
-.form-input, .form-select, .form-textarea {
-  width: 100%; padding: 8px 10px;
-  border: 1px solid var(--border2); border-radius: 8px;
-  font-family: var(--font); font-size: 13px; color: var(--text);
-  background: var(--surface); transition: border-color .15s;
-  outline: none;
-}
-.form-input:focus, .form-select:focus, .form-textarea:focus {
-  border-color: var(--blue); box-shadow: 0 0 0 3px rgba(29,78,216,.1);
-}
-.form-textarea { resize: vertical; min-height: 72px; }
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
-.form-hint { font-size: 11px; color: var(--muted); margin-top: 3px; }
-.form-section { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin: 18px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+/* EMPTY */
+.empty{text-align:center;padding:32px 20px;color:var(--muted);font-size:12px;}
+.empty-icon{font-size:28px;margin-bottom:8px;}
 
-/* ── MODAL ── */
-.modal-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,.4);
-  display: flex; align-items: center; justify-content: center;
-  z-index: 100; padding: 20px;
-  opacity: 0; pointer-events: none; transition: opacity .2s;
-}
-.modal-overlay.open { opacity: 1; pointer-events: all; }
-.modal {
-  background: var(--surface); border-radius: 12px;
-  width: 100%; max-width: 560px; max-height: 90vh;
-  overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.2);
-  transform: translateY(8px); transition: transform .2s;
-}
-.modal-overlay.open .modal { transform: translateY(0); }
-.modal-header {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 16px 20px; border-bottom: 1px solid var(--border);
-  position: sticky; top: 0; background: var(--surface); z-index: 1;
-}
-.modal-title { font-size: 15px; font-weight: 600; }
-.modal-close {
-  width: 28px; height: 28px; border-radius: 7px;
-  border: 1px solid var(--border); background: transparent;
-  font-size: 16px; color: var(--muted); cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-}
-.modal-close:hover { background: var(--gray-lt); }
-.modal-body { padding: 20px; }
-.modal-footer {
-  padding: 14px 20px; border-top: 1px solid var(--border);
-  display: flex; justify-content: flex-end; gap: 8px;
-  position: sticky; bottom: 0; background: var(--surface);
-}
+/* CONFIG BOX */
+.cfg-box{background:var(--amber-lt);border:1px solid rgba(180,83,9,.2);border-radius:var(--radius);padding:14px;margin-bottom:16px;}
+.cfg-box p{font-size:12px;color:var(--amber);line-height:1.7;}
+.cfg-box strong{font-weight:600;}
 
-/* ── TOAST ── */
-.toast-area { position: fixed; bottom: 20px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
-.toast {
-  padding: 12px 16px; border-radius: 10px; font-size: 13px; font-weight: 500;
-  color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.2);
-  animation: toastIn .3s ease; min-width: 220px;
-}
-.toast.success { background: var(--green); }
-.toast.error   { background: var(--red); }
-.toast.loading { background: var(--blue); }
-@keyframes toastIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+/* CHART */
+.chart-wrap{position:relative;width:100%;}
 
-/* ── PROGRESS ── */
-.progress-bg { background: #E5E7EB; border-radius: 4px; height: 5px; overflow: hidden; }
-.progress-fill { height: 100%; border-radius: 4px; transition: width .4s; }
-
-/* ── SLA BAR ── */
-.sla-row { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
-.sla-lbl { font-size: 11px; color: var(--muted); width: 120px; flex-shrink: 0; }
-.sla-pct { font-size: 11px; font-family: var(--mono); font-weight: 500; width: 32px; text-align: right; }
-
-/* ── EMPTY STATE ── */
-.empty {
-  text-align: center; padding: 40px 20px;
-  color: var(--muted); font-size: 13px;
-}
-.empty-icon { font-size: 32px; margin-bottom: 10px; }
-
-/* ── SYNC STATUS ── */
-.sync-bar {
-  display: flex; align-items: center; gap: 8px;
-  padding: 7px 12px; border-radius: 8px;
-  background: var(--blue-lt); border: 1px solid rgba(29,78,216,.15);
-  font-size: 11px; color: var(--blue); margin-bottom: 14px;
-}
-.sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); animation: pulse 1.5s infinite; }
-@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
-
-/* ── CHARTS ── */
-.chart-wrap { position: relative; width: 100%; }
-
-/* ── CONFIG PANEL ── */
-.config-box {
-  background: var(--amber-lt); border: 1px solid rgba(180,83,9,.2);
-  border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px;
-}
-.config-box-title { font-size: 12px; font-weight: 600; color: var(--amber); margin-bottom: 8px; }
-.config-box p { font-size: 12px; color: var(--amber); line-height: 1.6; }
-.config-box code {
-  font-family: var(--mono); font-size: 11px;
-  background: rgba(180,83,9,.1); padding: 1px 5px; border-radius: 4px;
-}
-
-/* ── RESPONSIVE ── */
-@media (max-width: 640px) {
-  .form-row, .form-row-3, .grid-2, .grid-3 { grid-template-columns: 1fr; }
-  .kpi-row { grid-template-columns: repeat(2,1fr); }
-  .topbar-date { display: none; }
+@media(max-width:640px){
+  .form-row,.form-row-3,.grid-2{grid-template-columns:1fr;}
+  .kpi-row{grid-template-columns:repeat(2,1fr);}
 }
 </style>
 </head>
 <body>
-
-<!-- ══════════════════ CONFIG MODAL (Google Sheets) ══════════════════ -->
-<div class="modal-overlay" id="modal-config">
-  <div class="modal" style="max-width:500px">
-    <div class="modal-header">
-      <div class="modal-title">⚙️ Configuração — Google Sheets</div>
-    </div>
-    <div class="modal-body">
-      <div class="config-box">
-        <div class="config-box-title">Antes de usar, configure sua planilha</div>
-        <p>1. Faça uma cópia da planilha modelo Logton no Google Drive<br>
-        2. Vá em <strong>Extensões → Apps Script</strong><br>
-        3. Cole o script fornecido e clique em <strong>Implantar → Novo app da Web</strong><br>
-        4. Copie a URL gerada e cole abaixo</p>
-      </div>
-      <div class="form-group">
-        <label class="form-label">URL do Apps Script Web App <span>*</span></label>
-        <input class="form-input" id="cfg-url" type="url"
-          placeholder="https://script.google.com/macros/s/XXXXX/exec">
-        <div class="form-hint">Encontrada em Implantar → Gerenciar implantações</div>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Usuário (seu nome)</label>
-        <input class="form-input" id="cfg-user" type="text" placeholder="Ex: Fernanda S.">
-      </div>
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
-        <p style="font-size:12px;color:var(--muted);margin-bottom:10px">
-          Ou use o modo <strong>demonstração</strong> com dados mockados para explorar o sistema.
-        </p>
-        <button class="btn btn-ghost btn-sm" onclick="enableDemo()">Entrar em modo demo</button>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-primary" onclick="saveConfig()">Salvar configuração</button>
-    </div>
-  </div>
-</div>
-
-<!-- ══════════════════ APP ══════════════════ -->
 <div class="app">
 
   <!-- TOPBAR -->
@@ -357,10 +168,11 @@ tbody tr:hover { background: var(--gray-lt); }
     </div>
     <div class="topbar-right">
       <span class="topbar-date" id="live-date"></span>
-      <div class="user-chip" onclick="openModal('modal-config')">
-        <div class="user-dot"></div>
-        <span id="user-name-chip">Configurar</span>
+      <div class="sync-indicator">
+        <div class="sync-dot" id="sync-dot"></div>
+        <span id="sync-label">—</span>
       </div>
+      <button class="btn-sync" onclick="loadAll(true)">⟳ Atualizar</button>
     </div>
   </div>
 
@@ -377,310 +189,220 @@ tbody tr:hover { background: var(--gray-lt); }
   <!-- MAIN -->
   <div class="main">
 
-    <!-- ══════════ VISÃO GERAL ══════════ -->
+    <!-- VISÃO GERAL -->
     <div class="panel active" id="panel-visao-geral">
-
-      <div id="sync-bar-vg" class="sync-bar" style="display:none">
-        <div class="sync-dot"></div>
-        Sincronizando com Google Sheets…
-      </div>
-
       <div class="kpi-row" id="kpi-row"></div>
-
-      <div class="grid-2 mb12">
+      <div class="grid-2" style="margin-bottom:12px">
         <div class="card">
-          <div class="card-header"><div class="card-title">Volume por categoria — 8 semanas</div></div>
-          <div class="card-body"><div class="chart-wrap" style="height:190px"><canvas id="chart-vol"></canvas></div></div>
+          <div class="card-header"><div class="card-title">Volume por status</div></div>
+          <div class="card-body"><div class="chart-wrap" style="height:180px"><canvas id="chart-status"></canvas></div></div>
         </div>
         <div class="card">
-          <div class="card-header"><div class="card-title">Status das cargas hoje</div></div>
-          <div class="card-body"><div class="chart-wrap" style="height:190px"><canvas id="chart-status"></canvas></div></div>
+          <div class="card-header"><div class="card-title">CQ — adequações por tipo</div></div>
+          <div class="card-body"><div class="chart-wrap" style="height:180px"><canvas id="chart-cq-tipo"></canvas></div></div>
         </div>
       </div>
-
-      <div class="sh">Últimas entradas registradas</div>
+      <div class="sh">Últimas conferências</div>
       <div class="card">
         <div class="tbl-wrap">
           <table>
-            <thead><tr>
-              <th>NF / Lote</th><th>Fornecedor</th><th>Categoria</th>
-              <th>Qtd</th><th>Data/Hora</th><th>Resp.</th><th>Status</th>
-            </tr></thead>
+            <thead><tr><th>NF</th><th>Fornecedor</th><th>Qtd NF</th><th>Qtd Conf.</th><th>Avaria</th><th>Início</th><th>Responsável</th><th>Status</th></tr></thead>
             <tbody id="tbl-recentes"></tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <!-- ══════════ PRÉ-RECEBIMENTO ══════════ -->
+    <!-- PRÉ-RECEBIMENTO -->
     <div class="panel" id="panel-pre-receb">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-        <div>
-          <div style="font-size:15px;font-weight:600">Pré-Recebimento</div>
-          <div style="font-size:12px;color:var(--muted)">Cadastro da NF antes da entrada no WMS</div>
-        </div>
+        <div><div style="font-size:15px;font-weight:600">Pré-Recebimento</div><div style="font-size:12px;color:var(--muted)">Dados sincronizados da planilha Google Sheets</div></div>
         <button class="btn btn-primary" onclick="openModal('modal-pre')">+ Nova entrada</button>
       </div>
-
-      <div class="card mb12">
-        <div class="card-header">
-          <div class="card-title">Entradas aguardando recebimento</div>
-          <select class="form-select" style="width:auto;font-size:12px" onchange="filterPre(this.value)">
-            <option value="">Todos os status</option>
-            <option>Pré-cadastrado</option>
-            <option>Em conferência</option>
-            <option>Aguardando NF</option>
-          </select>
-        </div>
+      <div class="card">
         <div class="tbl-wrap">
           <table>
-            <thead><tr>
-              <th>NF</th><th>Fornecedor</th><th>Categoria</th>
-              <th>Qtd prev.</th><th>Prev. chegada</th><th>Lote</th><th>Validade</th>
-              <th>Resp.</th><th>Status</th><th>Ações</th>
-            </tr></thead>
+            <thead><tr><th>ID</th><th>NF</th><th>Lote</th><th>Fornecedor</th><th>Categoria</th><th>Qtd Prev.</th><th>Validade</th><th>Prev. Chegada</th><th>Transportadora</th><th>Requer CQ</th><th>Responsável</th><th>Status</th></tr></thead>
             <tbody id="tbl-pre"></tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <!-- ══════════ CONFERÊNCIA ══════════ -->
+    <!-- CONFERÊNCIA -->
     <div class="panel" id="panel-conferencia">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-        <div>
-          <div style="font-size:15px;font-weight:600">Conferência de Cargas</div>
-          <div style="font-size:12px;color:var(--muted)">Registro da conferência física e divergências</div>
-        </div>
-        <button class="btn btn-teal" onclick="openModal('modal-conf')">+ Iniciar conferência</button>
+        <div><div style="font-size:15px;font-weight:600">Conferência de Cargas</div><div style="font-size:12px;color:var(--muted)">Dados sincronizados da planilha Google Sheets</div></div>
+        <button class="btn btn-teal" onclick="openModal('modal-conf')">+ Registrar conferência</button>
       </div>
-
-      <div id="cards-conf" class="grid-auto mb12"></div>
-
-      <div class="sh">Histórico de conferências</div>
       <div class="card">
         <div class="tbl-wrap">
           <table>
-            <thead><tr>
-              <th>NF</th><th>Fornecedor</th><th>Qtd NF</th><th>Qtd conf.</th>
-              <th>Divergência</th><th>Avaria</th><th>Início</th><th>Fim</th>
-              <th>Resp.</th><th>Status</th>
-            </tr></thead>
+            <thead><tr><th>ID</th><th>NF</th><th>Fornecedor</th><th>Qtd NF</th><th>Qtd Conf.</th><th>Avaria</th><th>Divergência</th><th>Início</th><th>Fim</th><th>SLA (h)</th><th>Responsável</th><th>Status</th><th>Obs.</th></tr></thead>
             <tbody id="tbl-conf"></tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <!-- ══════════ CONTROLE DE CQ ══════════ -->
+    <!-- CQ -->
     <div class="panel" id="panel-cq">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-        <div>
-          <div style="font-size:15px;font-weight:600">Controle de Qualidade</div>
-          <div style="font-size:12px;color:var(--muted)">Adequações, etiquetagem, kits e conferência de lote</div>
-        </div>
+        <div><div style="font-size:15px;font-weight:600">Controle de Qualidade</div><div style="font-size:12px;color:var(--muted)">Dados sincronizados da planilha Google Sheets</div></div>
         <button class="btn btn-primary" style="background:var(--purple);border-color:var(--purple)" onclick="openModal('modal-cq')">+ Nova OS de CQ</button>
       </div>
-
       <div class="kpi-row" id="kpi-cq-row"></div>
-
-      <div class="grid-2 mb12">
-        <div class="card">
-          <div class="card-header"><div class="card-title">Adequações por tipo — semana</div></div>
-          <div class="card-body"><div class="chart-wrap" style="height:170px"><canvas id="chart-cq-tipo"></canvas></div></div>
-        </div>
-        <div class="card">
-          <div class="card-header"><div class="card-title">Fila por cliente</div></div>
-          <div class="card-body" id="fila-cq-body"></div>
-        </div>
-      </div>
-
-      <div class="sh">Ordens de serviço em aberto</div>
       <div class="card">
         <div class="tbl-wrap">
           <table>
-            <thead><tr>
-              <th>OS</th><th>Cliente</th><th>Tipo</th><th>Qtd</th>
-              <th>Abertura</th><th>Prazo</th><th>Resp.</th><th>Obs.</th><th>Status</th><th>Ações</th>
-            </tr></thead>
+            <thead><tr><th>OS</th><th>Cliente</th><th>NF</th><th>Tipo Adequação</th><th>Qtd</th><th>Responsável</th><th>Prazo</th><th>Observações</th><th>Status</th><th>Abertura</th><th>Conclusão</th></tr></thead>
             <tbody id="tbl-cq"></tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <!-- ══════════ AVARIAS & DEVOLUÇÕES ══════════ -->
+    <!-- AVARIAS & DEVOLUÇÕES -->
     <div class="panel" id="panel-avarias">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-        <div>
-          <div style="font-size:15px;font-weight:600">Avarias & Devoluções</div>
-          <div style="font-size:12px;color:var(--muted)">Registro, tratativa e encerramento</div>
-        </div>
+        <div><div style="font-size:15px;font-weight:600">Avarias & Devoluções</div><div style="font-size:12px;color:var(--muted)">Dados sincronizados da planilha Google Sheets</div></div>
         <div style="display:flex;gap:8px">
           <button class="btn btn-ghost" onclick="openModal('modal-dev')">+ Devolução</button>
           <button class="btn btn-danger" onclick="openModal('modal-av')">+ Avaria</button>
         </div>
       </div>
-
-      <div class="grid-2 mb12">
+      <div class="grid-2" style="margin-bottom:12px">
         <div class="card">
-          <div class="card-header"><div class="card-title">Avarias por causa — mês</div></div>
-          <div class="card-body"><div class="chart-wrap" style="height:170px"><canvas id="chart-av-causa"></canvas></div></div>
+          <div class="card-header"><div class="card-title">Avarias por causa</div></div>
+          <div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-av-causa"></canvas></div></div>
         </div>
         <div class="card">
-          <div class="card-header"><div class="card-title">Devoluções por motivo — mês</div></div>
-          <div class="card-body"><div class="chart-wrap" style="height:170px"><canvas id="chart-dev-motivo"></canvas></div></div>
+          <div class="card-header"><div class="card-title">Devoluções por motivo</div></div>
+          <div class="card-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-dev-motivo"></canvas></div></div>
         </div>
       </div>
-
-      <div class="sh">Registros em aberto</div>
-      <div class="card mb12">
-        <div class="card-header"><div class="card-title">Avarias</div></div>
+      <div class="sh">Avarias</div>
+      <div class="card">
         <div class="tbl-wrap">
           <table>
-            <thead><tr>
-              <th>ID</th><th>NF / Fornecedor</th><th>Causa</th><th>Qtd</th>
-              <th>Data</th><th>Ação</th><th>Resp.</th><th>Status</th><th>Ações</th>
-            </tr></thead>
+            <thead><tr><th>ID</th><th>NF / Fornecedor</th><th>Causa</th><th>Qtd</th><th>Ação Tomada</th><th>Responsável</th><th>Descrição</th><th>Data</th><th>Status</th></tr></thead>
             <tbody id="tbl-av"></tbody>
           </table>
         </div>
       </div>
-
       <div class="sh">Devoluções</div>
       <div class="card">
-        <div class="card-header"><div class="card-title">Devoluções</div></div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr>
-              <th>ID</th><th>NF / Fornecedor</th><th>Motivo</th><th>Qtd</th>
-              <th>Valor est.</th><th>Data</th><th>Resp.</th><th>Status</th><th>Ações</th>
-            </tr></thead>
+            <thead><tr><th>ID</th><th>NF / Fornecedor</th><th>Motivo</th><th>Qtd</th><th>Valor Est.</th><th>Responsável</th><th>Obs.</th><th>Data</th><th>Status</th></tr></thead>
             <tbody id="tbl-dev"></tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <!-- ══════════ SLA ══════════ -->
+    <!-- SLA -->
     <div class="panel" id="panel-sla">
-      <div class="sh" style="margin-top:0">SLA por etapa — aderência</div>
-      <div class="grid-2 mb12">
+      <div class="grid-2" style="margin-bottom:12px">
         <div class="card">
           <div class="card-header"><div class="card-title">Aderência por etapa</div></div>
           <div class="card-body" id="sla-etapas"></div>
         </div>
         <div class="card">
-          <div class="card-header"><div class="card-title">Evolução SLA — 10 dias (h)</div></div>
-          <div class="card-body"><div class="chart-wrap" style="height:200px"><canvas id="chart-sla"></canvas></div></div>
+          <div class="card-header"><div class="card-title">Gargalos identificados</div></div>
+          <div class="card-body" id="gargalos-list"></div>
         </div>
       </div>
-      <div class="sh">Gargalos identificados</div>
-      <div id="gargalos-list"></div>
     </div>
 
   </div><!-- /main -->
 </div><!-- /app -->
 
-<!-- TOAST AREA -->
 <div class="toast-area" id="toast-area"></div>
 
-<!-- ══════════════════ MODAIS DE FORMULÁRIO ══════════════════ -->
+<!-- CONFIG MODAL -->
+<div class="modal-overlay" id="modal-config">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header"><div class="modal-title">⚙️ Configuração — Google Sheets</div></div>
+    <div class="modal-body">
+      <div class="cfg-box">
+        <p>Cole abaixo a URL do seu <strong>Apps Script Web App</strong>.<br>
+        Encontrada em: <strong>Extensões → Apps Script → Implantar → Gerenciar implantações</strong>.<br>
+        Certifique-se que o acesso está como <strong>"Qualquer pessoa"</strong>.</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label">URL do Apps Script <span>*</span></label>
+        <input class="form-input" id="cfg-url" type="url" placeholder="https://script.google.com/macros/s/XXXXX/exec">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Seu nome</label>
+        <input class="form-input" id="cfg-user" type="text" placeholder="Ex: Fernanda S.">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="enableDemo()">Modo demo</button>
+      <button class="btn btn-primary" onclick="saveConfig()">Conectar</button>
+    </div>
+  </div>
+</div>
 
-<!-- MODAL: PRÉ-RECEBIMENTO -->
+<!-- MODAL PRÉ-RECEBIMENTO -->
 <div class="modal-overlay" id="modal-pre">
   <div class="modal">
-    <div class="modal-header">
-      <div class="modal-title">📦 Novo Pré-Recebimento</div>
-      <button class="modal-close" onclick="closeModal('modal-pre')">×</button>
-    </div>
+    <div class="modal-header"><div class="modal-title">📦 Novo Pré-Recebimento</div><button class="modal-close" onclick="closeModal('modal-pre')">×</button></div>
     <div class="modal-body">
-      <div class="form-section">Dados da Nota Fiscal</div>
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Número da NF <span>*</span></label>
-          <input class="form-input" id="pre-nf" placeholder="Ex: 48310">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Lote</label>
-          <input class="form-input" id="pre-lote" placeholder="Ex: 2024-0320">
-        </div>
+        <div class="form-group"><label class="form-label">NF <span>*</span></label><input class="form-input" id="pre-nf" placeholder="Ex: 48310"></div>
+        <div class="form-group"><label class="form-label">Lote</label><input class="form-input" id="pre-lote" placeholder="Ex: 2024-0320"></div>
       </div>
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Fornecedor <span>*</span></label>
-          <select class="form-select" id="pre-fornecedor">
+        <div class="form-group"><label class="form-label">Cliente <span>*</span></label>
+          <select class="form-select" id="pre-fornecedor" onchange="toggleOutro('pre-fornecedor','pre-fornecedor-outro')">
             <option value="">Selecione…</option>
-            <option>Carola Cosmetics</option>
-            <option>You Man</option>
-            <option>Donna Indiana</option>
-            <option>Sobrebarba</option>
-            <option>VitaMax Lab</option>
-            <option>SportPower</option>
-            <option>Acessórios BR</option>
-            <option>NaturFit</option>
-            <option>Outro</option>
+            <option>2B Fast</option><option>A-Line</option><option>Amazen</option><option>Arboles</option>
+            <option>Bacco</option><option>Boaré</option><option>Carola Cosmetics</option><option>Chris Pitanguy</option>
+            <option>D'elus</option><option>Donna Indiana</option><option>Felicia</option><option>Folitrix</option>
+            <option>Gocca</option><option>Hanna Lee</option><option>Hydra</option><option>Knut</option>
+            <option>More</option><option>Sava</option><option>Sem Fronteira</option><option>Sobrebarba</option>
+            <option>Sorali</option><option>SP Hair</option><option>Swetage</option><option>Truly Nutrition</option>
+            <option>VitaMax Lab</option><option>You Man</option><option>Outro…</option>
           </select>
+          <input class="form-input" id="pre-fornecedor-outro" placeholder="Digite o nome do cliente" style="margin-top:6px;display:none">
         </div>
-        <div class="form-group">
-          <label class="form-label">Categoria <span>*</span></label>
-          <select class="form-select" id="pre-categoria">
+        <div class="form-group"><label class="form-label">Categoria <span>*</span></label>
+          <select class="form-select" id="pre-categoria"><option value="">Selecione…</option><option>Cosméticos</option><option>Suplementos</option><option>Acessórios</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Qtd Prevista <span>*</span></label><input class="form-input" id="pre-qtd" type="number" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">Validade Lote</label><input class="form-input" id="pre-validade" placeholder="Ex: Mar/2027"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Prev. Chegada <span>*</span></label><input class="form-input" id="pre-chegada" type="datetime-local"></div>
+        <div class="form-group"><label class="form-label">Transportadora</label>
+          <select class="form-select" id="pre-transp" onchange="toggleOutro('pre-transp','pre-transp-outro')">
             <option value="">Selecione…</option>
-            <option>Cosméticos</option>
-            <option>Suplementos</option>
-            <option>Acessórios</option>
+            <option>Braspress</option><option>Correios</option><option>Di Fiorenna</option>
+            <option>Mercado Livre</option><option>Rodonaves</option><option>Troca</option>
+            <option>Outra…</option>
           </select>
+          <input class="form-input" id="pre-transp-outro" placeholder="Digite a transportadora" style="margin-top:6px;display:none">
         </div>
       </div>
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Qtd prevista <span>*</span></label>
-          <input class="form-input" id="pre-qtd" type="number" placeholder="0">
+        <div class="form-group"><label class="form-label">Requer CQ</label>
+          <select class="form-select" id="pre-cq"><option>Não</option><option>Etiquetagem</option><option>Montagem de Kit</option><option>Reembalagem</option><option>Laudo</option></select>
         </div>
-        <div class="form-group">
-          <label class="form-label">Validade do lote</label>
-          <input class="form-input" id="pre-validade" type="month">
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Previsão de chegada <span>*</span></label>
-          <input class="form-input" id="pre-chegada" type="datetime-local">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Transportadora</label>
-          <select class="form-select" id="pre-transp">
+        <div class="form-group"><label class="form-label">Conferente</label>
+          <select class="form-select" id="pre-resp" onchange="toggleOutro('pre-resp','pre-resp-outro')">
             <option value="">Selecione…</option>
-            <option>Jamef</option>
-            <option>Braspress</option>
-            <option>Sequoia</option>
-            <option>Fedex</option>
-            <option>Correios</option>
-            <option>Outra</option>
+            <option>Bruna</option><option>Igor</option><option>Vinicius</option>
+            <option>Outro…</option>
           </select>
+          <input class="form-input" id="pre-resp-outro" placeholder="Digite o nome" style="margin-top:6px;display:none">
         </div>
       </div>
-      <div class="form-section">Informações adicionais</div>
-      <div class="form-group">
-        <label class="form-label">Observações / Instruções especiais</label>
-        <textarea class="form-textarea" id="pre-obs" placeholder="Cuidados especiais, temperatura, fragilidade..."></textarea>
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Responsável pelo pré-cadastro</label>
-          <input class="form-input" id="pre-resp" placeholder="Seu nome">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Requer CQ?</label>
-          <select class="form-select" id="pre-cq">
-            <option value="Não">Não</option>
-            <option value="Etiquetagem">Sim — Etiquetagem</option>
-            <option value="Kit">Sim — Montagem de Kit</option>
-            <option value="Reembalagem">Sim — Reembalagem</option>
-            <option value="Laudo">Sim — Laudo/Conferência</option>
-          </select>
-        </div>
-      </div>
+      <div class="form-group"><label class="form-label">Observações</label><textarea class="form-textarea" id="pre-obs"></textarea></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('modal-pre')">Cancelar</button>
@@ -689,81 +411,50 @@ tbody tr:hover { background: var(--gray-lt); }
   </div>
 </div>
 
-<!-- MODAL: CONFERÊNCIA -->
+<!-- MODAL CONFERÊNCIA -->
 <div class="modal-overlay" id="modal-conf">
   <div class="modal">
-    <div class="modal-header">
-      <div class="modal-title">✅ Conferência de Carga</div>
-      <button class="modal-close" onclick="closeModal('modal-conf')">×</button>
-    </div>
+    <div class="modal-header"><div class="modal-title">✅ Conferência de Carga</div><button class="modal-close" onclick="closeModal('modal-conf')">×</button></div>
     <div class="modal-body">
-      <div class="form-section">Identificação</div>
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">NF <span>*</span></label>
-          <input class="form-input" id="conf-nf" placeholder="Ex: 48310">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Fornecedor <span>*</span></label>
-          <select class="form-select" id="conf-fornecedor">
+        <div class="form-group"><label class="form-label">NF <span>*</span></label><input class="form-input" id="conf-nf" placeholder="Ex: 48310"></div>
+        <div class="form-group"><label class="form-label">Cliente / Fornecedor <span>*</span></label>
+          <select class="form-select" id="conf-forn" onchange="toggleOutro('conf-forn','conf-forn-outro')">
             <option value="">Selecione…</option>
-            <option>Carola Cosmetics</option>
-            <option>You Man</option>
-            <option>Donna Indiana</option>
-            <option>Sobrebarba</option>
-            <option>VitaMax Lab</option>
-            <option>SportPower</option>
-            <option>Acessórios BR</option>
-            <option>NaturFit</option>
-            <option>Outro</option>
+            <option>2B Fast</option><option>A-Line</option><option>Amazen</option><option>Arboles</option>
+            <option>Bacco</option><option>Boaré</option><option>Carola Cosmetics</option><option>Chris Pitanguy</option>
+            <option>D'elus</option><option>Donna Indiana</option><option>Felicia</option><option>Folitrix</option>
+            <option>Gocca</option><option>Hanna Lee</option><option>Hydra</option><option>Knut</option>
+            <option>More</option><option>Sava</option><option>Sem Fronteira</option><option>Sobrebarba</option>
+            <option>Sorali</option><option>SP Hair</option><option>Swetage</option><option>Truly Nutrition</option>
+            <option>VitaMax Lab</option><option>You Man</option><option>Outro…</option>
           </select>
+          <input class="form-input" id="conf-forn-outro" placeholder="Digite o nome" style="margin-top:6px;display:none">
         </div>
       </div>
-      <div class="form-section">Contagem</div>
       <div class="form-row-3">
-        <div class="form-group">
-          <label class="form-label">Qtd na NF <span>*</span></label>
-          <input class="form-input" id="conf-qtd-nf" type="number" placeholder="0">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Qtd conferida <span>*</span></label>
-          <input class="form-input" id="conf-qtd-conf" type="number" placeholder="0">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Qtd avariada</label>
-          <input class="form-input" id="conf-qtd-av" type="number" placeholder="0" value="0">
-        </div>
-      </div>
-      <div class="form-section">Horários</div>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Início conferência <span>*</span></label>
-          <input class="form-input" id="conf-inicio" type="datetime-local">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Fim conferência</label>
-          <input class="form-input" id="conf-fim" type="datetime-local">
-        </div>
+        <div class="form-group"><label class="form-label">Qtd NF</label><input class="form-input" id="conf-qtd-nf" type="number" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">Qtd Conf. <span>*</span></label><input class="form-input" id="conf-qtd-conf" type="number" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">Qtd Avaria</label><input class="form-input" id="conf-qtd-av" type="number" placeholder="0" value="0"></div>
       </div>
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Responsável <span>*</span></label>
-          <input class="form-input" id="conf-resp" placeholder="Nome do conferente">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Status <span>*</span></label>
-          <select class="form-select" id="conf-status">
-            <option>Em conferência</option>
-            <option>Conferido</option>
-            <option>Avaria parcial</option>
-            <option>Bloqueada</option>
+        <div class="form-group"><label class="form-label">Início <span>*</span></label><input class="form-input" id="conf-inicio" type="datetime-local"></div>
+        <div class="form-group"><label class="form-label">Fim</label><input class="form-input" id="conf-fim" type="datetime-local"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Conferente</label>
+          <select class="form-select" id="conf-resp" onchange="toggleOutro('conf-resp','conf-resp-outro')">
+            <option value="">Selecione…</option>
+            <option>Bruna</option><option>Igor</option><option>Vinicius</option>
+            <option>Outro…</option>
           </select>
+          <input class="form-input" id="conf-resp-outro" placeholder="Digite o nome" style="margin-top:6px;display:none">
+        </div>
+        <div class="form-group"><label class="form-label">Status</label>
+          <select class="form-select" id="conf-status"><option>Em conferência</option><option>Conferido</option><option>Avaria parcial</option><option>Bloqueada</option></select>
         </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Observações</label>
-        <textarea class="form-textarea" id="conf-obs" placeholder="Divergências encontradas, estado da carga..."></textarea>
-      </div>
+      <div class="form-group"><label class="form-label">Observações</label><textarea class="form-textarea" id="conf-obs"></textarea></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('modal-conf')">Cancelar</button>
@@ -772,65 +463,45 @@ tbody tr:hover { background: var(--gray-lt); }
   </div>
 </div>
 
-<!-- MODAL: OS CQ -->
+<!-- MODAL CQ -->
 <div class="modal-overlay" id="modal-cq">
   <div class="modal">
-    <div class="modal-header">
-      <div class="modal-title">🔧 Nova Ordem de CQ</div>
-      <button class="modal-close" onclick="closeModal('modal-cq')">×</button>
-    </div>
+    <div class="modal-header"><div class="modal-title">🔧 Nova OS de CQ</div><button class="modal-close" onclick="closeModal('modal-cq')">×</button></div>
     <div class="modal-body">
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Cliente <span>*</span></label>
-          <select class="form-select" id="cq-cliente">
+        <div class="form-group"><label class="form-label">Cliente <span>*</span></label>
+          <select class="form-select" id="cq-cliente" onchange="toggleOutro('cq-cliente','cq-cliente-outro')">
             <option value="">Selecione…</option>
-            <option>Carola Cosmetics</option>
-            <option>You Man</option>
-            <option>Donna Indiana</option>
-            <option>Sobrebarba</option>
-            <option>VitaMax Lab</option>
-            <option>SportPower</option>
-            <option>Outro</option>
+            <option>2B Fast</option><option>A-Line</option><option>Amazen</option><option>Arboles</option>
+            <option>Bacco</option><option>Boaré</option><option>Carola Cosmetics</option><option>Chris Pitanguy</option>
+            <option>D'elus</option><option>Donna Indiana</option><option>Felicia</option><option>Folitrix</option>
+            <option>Gocca</option><option>Hanna Lee</option><option>Hydra</option><option>Knut</option>
+            <option>More</option><option>Sava</option><option>Sem Fronteira</option><option>Sobrebarba</option>
+            <option>Sorali</option><option>SP Hair</option><option>Swetage</option><option>Truly Nutrition</option>
+            <option>VitaMax Lab</option><option>You Man</option><option>Outro…</option>
           </select>
+          <input class="form-input" id="cq-cliente-outro" placeholder="Digite o nome do cliente" style="margin-top:6px;display:none">
         </div>
-        <div class="form-group">
-          <label class="form-label">NF vinculada</label>
-          <input class="form-input" id="cq-nf" placeholder="Ex: 48310">
-        </div>
+        <div class="form-group"><label class="form-label">NF</label><input class="form-input" id="cq-nf" placeholder="Ex: 48310"></div>
       </div>
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Tipo de adequação <span>*</span></label>
-          <select class="form-select" id="cq-tipo">
-            <option value="">Selecione…</option>
-            <option>Etiquetagem</option>
-            <option>Montagem de Kit</option>
-            <option>Reembalagem</option>
-            <option>Conferência de Lote</option>
-            <option>Laudo</option>
-            <option>Outro</option>
-          </select>
+        <div class="form-group"><label class="form-label">Tipo Adequação <span>*</span></label>
+          <select class="form-select" id="cq-tipo"><option value="">Selecione…</option><option>Etiquetagem</option><option>Montagem de Kit</option><option>Reembalagem</option><option>Conferência de Lote</option><option>Laudo</option><option>Outro</option></select>
         </div>
-        <div class="form-group">
-          <label class="form-label">Quantidade <span>*</span></label>
-          <input class="form-input" id="cq-qtd" type="number" placeholder="0">
-        </div>
+        <div class="form-group"><label class="form-label">Qtd <span>*</span></label><input class="form-input" id="cq-qtd" type="number" placeholder="0"></div>
       </div>
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Responsável</label>
-          <input class="form-input" id="cq-resp" placeholder="Nome">
+        <div class="form-group"><label class="form-label">Conferente</label>
+          <select class="form-select" id="cq-resp" onchange="toggleOutro('cq-resp','cq-resp-outro')">
+            <option value="">Selecione…</option>
+            <option>Bruna</option><option>Igor</option><option>Vinicius</option>
+            <option>Outro…</option>
+          </select>
+          <input class="form-input" id="cq-resp-outro" placeholder="Digite o nome" style="margin-top:6px;display:none">
         </div>
-        <div class="form-group">
-          <label class="form-label">Prazo</label>
-          <input class="form-input" id="cq-prazo" type="date">
-        </div>
+        <div class="form-group"><label class="form-label">Prazo</label><input class="form-input" id="cq-prazo" type="date"></div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Observações / Instruções</label>
-        <textarea class="form-textarea" id="cq-obs" placeholder="Detalhes da OS, modelo de etiqueta, especificações do kit..."></textarea>
-      </div>
+      <div class="form-group"><label class="form-label">Observações / Instruções</label><textarea class="form-textarea" id="cq-obs"></textarea></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('modal-cq')">Cancelar</button>
@@ -839,208 +510,170 @@ tbody tr:hover { background: var(--gray-lt); }
   </div>
 </div>
 
-<!-- MODAL: AVARIA -->
+<!-- MODAL AVARIA -->
 <div class="modal-overlay" id="modal-av">
   <div class="modal">
-    <div class="modal-header">
-      <div class="modal-title">⚠️ Registrar Avaria</div>
-      <button class="modal-close" onclick="closeModal('modal-av')">×</button>
-    </div>
+    <div class="modal-header"><div class="modal-title">⚠️ Registrar Avaria</div><button class="modal-close" onclick="closeModal('modal-av')">×</button></div>
     <div class="modal-body">
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">NF / Fornecedor <span>*</span></label>
-          <input class="form-input" id="av-nf" placeholder="Ex: NF-48263 · VitaMax">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Quantidade avariada <span>*</span></label>
-          <input class="form-input" id="av-qtd" type="number" placeholder="0">
-        </div>
+        <div class="form-group"><label class="form-label">NF / Fornecedor <span>*</span></label><input class="form-input" id="av-nf" placeholder="Ex: NF-48263 · VitaMax"></div>
+        <div class="form-group"><label class="form-label">Qtd <span>*</span></label><input class="form-input" id="av-qtd" type="number" placeholder="0"></div>
       </div>
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Causa <span>*</span></label>
-          <select class="form-select" id="av-causa">
-            <option value="">Selecione…</option>
-            <option>Embalagem amassada/violada</option>
-            <option>Validade curta/vencida</option>
-            <option>Divergência de quantidade</option>
-            <option>Produto úmido/molhado</option>
-            <option>Produto errado</option>
-            <option>Temperatura inadequada</option>
-            <option>Outro</option>
-          </select>
+        <div class="form-group"><label class="form-label">Causa <span>*</span></label>
+          <select class="form-select" id="av-causa"><option value="">Selecione…</option><option>Embalagem amassada/violada</option><option>Validade curta/vencida</option><option>Divergência de quantidade</option><option>Produto úmido/molhado</option><option>Produto errado</option><option>Outro</option></select>
         </div>
-        <div class="form-group">
-          <label class="form-label">Ação tomada <span>*</span></label>
-          <select class="form-select" id="av-acao">
-            <option value="">Selecione…</option>
-            <option>Devolução ao fornecedor</option>
-            <option>Bloqueio total da carga</option>
-            <option>Bloqueio parcial</option>
-            <option>Crédito em NF</option>
-            <option>Descarte</option>
-            <option>Aguardando decisão</option>
-          </select>
+        <div class="form-group"><label class="form-label">Ação Tomada</label>
+          <select class="form-select" id="av-acao"><option value="">Selecione…</option><option>Devolução ao fornecedor</option><option>Bloqueio total da carga</option><option>Bloqueio parcial</option><option>Crédito em NF</option><option>Descarte</option><option>Aguardando decisão</option></select>
         </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Responsável</label>
-        <input class="form-input" id="av-resp" placeholder="Nome">
+      <div class="form-group"><label class="form-label">Conferente</label>
+        <select class="form-select" id="av-resp" onchange="toggleOutro('av-resp','av-resp-outro')">
+          <option value="">Selecione…</option>
+          <option>Bruna</option><option>Igor</option><option>Vinicius</option><option>Outro…</option>
+        </select>
+        <input class="form-input" id="av-resp-outro" placeholder="Digite o nome" style="margin-top:6px;display:none">
       </div>
-      <div class="form-group">
-        <label class="form-label">Descrição detalhada</label>
-        <textarea class="form-textarea" id="av-obs" placeholder="Descreva o problema encontrado..."></textarea>
-      </div>
+      <div class="form-group"><label class="form-label">Descrição</label><textarea class="form-textarea" id="av-obs"></textarea></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('modal-av')">Cancelar</button>
-      <button class="btn btn-danger" onclick="submitAv()">Registrar avaria</button>
+      <button class="btn btn-danger" onclick="submitAv()">Registrar</button>
     </div>
   </div>
 </div>
 
-<!-- MODAL: DEVOLUÇÃO -->
+<!-- MODAL DEVOLUÇÃO -->
 <div class="modal-overlay" id="modal-dev">
   <div class="modal">
-    <div class="modal-header">
-      <div class="modal-title">↩️ Registrar Devolução</div>
-      <button class="modal-close" onclick="closeModal('modal-dev')">×</button>
-    </div>
+    <div class="modal-header"><div class="modal-title">↩️ Registrar Devolução</div><button class="modal-close" onclick="closeModal('modal-dev')">×</button></div>
     <div class="modal-body">
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">NF / Fornecedor <span>*</span></label>
-          <input class="form-input" id="dev-nf" placeholder="Ex: NF-48263 · VitaMax">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Quantidade <span>*</span></label>
-          <input class="form-input" id="dev-qtd" type="number" placeholder="0">
-        </div>
+        <div class="form-group"><label class="form-label">NF / Fornecedor <span>*</span></label><input class="form-input" id="dev-nf" placeholder="Ex: NF-48263 · VitaMax"></div>
+        <div class="form-group"><label class="form-label">Qtd <span>*</span></label><input class="form-input" id="dev-qtd" type="number" placeholder="0"></div>
       </div>
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Motivo <span>*</span></label>
-          <select class="form-select" id="dev-motivo">
-            <option value="">Selecione…</option>
-            <option>Avaria no transporte</option>
-            <option>Validade vencida/curta</option>
-            <option>Erro na NF</option>
-            <option>Produto errado</option>
-            <option>Divergência de quantidade</option>
-            <option>Outro</option>
-          </select>
+        <div class="form-group"><label class="form-label">Motivo <span>*</span></label>
+          <select class="form-select" id="dev-motivo"><option value="">Selecione…</option><option>Avaria no transporte</option><option>Validade vencida/curta</option><option>Erro na NF</option><option>Produto errado</option><option>Divergência de quantidade</option><option>Outro</option></select>
         </div>
-        <div class="form-group">
-          <label class="form-label">Valor estimado (R$)</label>
-          <input class="form-input" id="dev-valor" type="number" step="0.01" placeholder="0,00">
-        </div>
+        <div class="form-group"><label class="form-label">Valor Est. (R$)</label><input class="form-input" id="dev-valor" type="number" step="0.01" placeholder="0,00"></div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Responsável</label>
-        <input class="form-input" id="dev-resp" placeholder="Nome">
+      <div class="form-group"><label class="form-label">Conferente</label>
+        <select class="form-select" id="dev-resp" onchange="toggleOutro('dev-resp','dev-resp-outro')">
+          <option value="">Selecione…</option>
+          <option>Bruna</option><option>Igor</option><option>Vinicius</option><option>Outro…</option>
+        </select>
+        <input class="form-input" id="dev-resp-outro" placeholder="Digite o nome" style="margin-top:6px;display:none">
       </div>
-      <div class="form-group">
-        <label class="form-label">Observações</label>
-        <textarea class="form-textarea" id="dev-obs" placeholder="Detalhes da devolução..."></textarea>
-      </div>
+      <div class="form-group"><label class="form-label">Observações</label><textarea class="form-textarea" id="dev-obs"></textarea></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('modal-dev')">Cancelar</button>
-      <button class="btn btn-primary" onclick="submitDev()">Registrar devolução</button>
+      <button class="btn btn-primary" onclick="submitDev()">Registrar</button>
     </div>
   </div>
 </div>
 
 <script>
-/* ══════════════════════════════════════════════
-   LOGTON DASHBOARD — JavaScript Core
-   ══════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════
+   MAPEAMENTO DE CAMPOS — planilha → dashboard
+   Cada chave é o cabeçalho EXATO da planilha Google
+   ═══════════════════════════════════════════════════ */
+const MAP = {
+  pre: {
+    id:'ID', nf:'NF', lote:'Lote', fornecedor:'Fornecedor',
+    categoria:'Categoria', qtd:'Qtd Prevista', validade:'Validade Lote',
+    chegada:'Prev. Chegada', transp:'Transportadora', cq:'Requer CQ',
+    resp:'Responsável', obs:'Observações', status:'Status', criadoEm:'Criado Em'
+  },
+  conf: {
+    id:'ID', nf:'NF', fornecedor:'Fornecedor',
+    qtdNf:'Qtd NF', qtdConf:'Qtd Conf.', qtdAv:'Qtd Avaria',
+    divergencia:'Divergência', inicio:'Início', fim:'Fim',
+    sla:'SLA (h)', resp:'Responsável', status:'Status',
+    obs:'Observações', criadoEm:'Criado Em'
+  },
+  cq: {
+    id:'OS', cliente:'Cliente', nf:'NF', tipo:'Tipo Adequação',
+    qtd:'Qtd', resp:'Responsável', prazo:'Prazo',
+    obs:'Observações / Instruções', status:'Status',
+    abertura:'Abertura', conclusao:'Conclusão'
+  },
+  av: {
+    id:'ID', nf:'NF / Fornecedor', causa:'Causa', qtd:'Qtd',
+    acao:'Ação Tomada', resp:'Responsável', obs:'Descrição',
+    data:'Data', status:'Status', encerramento:'Encerramento'
+  },
+  dev: {
+    id:'ID', nf:'NF / Fornecedor', motivo:'Motivo', qtd:'Qtd',
+    valor:'Valor Est. (R$)', resp:'Responsável', obs:'Observações',
+    data:'Data', status:'Status', encerramento:'Encerramento'
+  }
+};
 
-// ── CONFIG ──────────────────────────────────────
-const CFG_KEY = 'logton_cfg';
+/* Converte um objeto da planilha (chaves = cabeçalhos originais)
+   para o formato interno do dashboard usando o MAP acima */
+function remap(sheet, rows) {
+  const m = MAP[sheet];
+  return rows.map(row => {
+    const out = {};
+    Object.entries(m).forEach(([internal, sheetKey]) => {
+      // tenta chave exata, depois case-insensitive, depois valor vazio
+      const val = row[sheetKey] ?? row[sheetKey?.toLowerCase()] ?? '';
+      out[internal] = val;
+    });
+    // preserva também chaves originais para debug
+    Object.assign(out, row);
+    return out;
+  });
+}
+
+/* ═══════════════ CONFIG ═══════════════ */
+const CFG_KEY = 'logton_cfg_v2';
 let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
 let SHEETS_URL = cfg.url || '';
 let CURRENT_USER = cfg.user || '';
 let DEMO_MODE = cfg.demo || false;
 
-// ── DEMO DATA ───────────────────────────────────
-const DEMO = {
-  pre: [
-    { id:'PRE-001', nf:'48310', lote:'2024-0320', fornecedor:'Carola Cosmetics', categoria:'Cosméticos', qtd:2400, validade:'2027-03', chegada:'2025-03-20T14:00', transp:'Jamef', cq:'Etiquetagem', resp:'Fernanda S.', status:'Pré-cadastrado', obs:'' },
-    { id:'PRE-002', nf:'48315', lote:'2024-0319', fornecedor:'NaturFit', categoria:'Suplementos', qtd:1800, validade:'2026-09', chegada:'2025-03-20T16:30', transp:'Braspress', cq:'Não', resp:'Lucas M.', status:'Pré-cadastrado', obs:'' },
-    { id:'PRE-003', nf:'48320', lote:'', fornecedor:'TechAcess', categoria:'Acessórios', qtd:950, validade:'', chegada:'2025-03-21T08:00', transp:'Sequoia', cq:'Não', resp:'João P.', status:'Aguardando NF', obs:'Solicitar NF ao fornecedor' },
-    { id:'PRE-004', nf:'48325', lote:'2024-0318', fornecedor:'Sobrebarba', categoria:'Cosméticos', qtd:640, validade:'2026-11', chegada:'2025-03-21T10:00', transp:'Jamef', cq:'Laudo', resp:'Fernanda S.', status:'Em conferência', obs:'' },
-  ],
-  conf: [
-    { id:'CONF-001', nf:'48291', fornecedor:'Carola Cosmetics', qtdNf:1200, qtdConf:1200, qtdAv:0, inicio:'2025-03-20T08:14', fim:'2025-03-20T10:02', resp:'Fernanda S.', status:'Conferido', obs:'' },
-    { id:'CONF-002', nf:'48285', fornecedor:'You Man', qtdNf:842, qtdConf:842, qtdAv:0, inicio:'2025-03-20T09:30', fim:'', resp:'Lucas M.', status:'Em conferência', obs:'62% concluído' },
-    { id:'CONF-003', nf:'48277', fornecedor:'Donna Indiana', qtdNf:560, qtdConf:200, qtdAv:0, inicio:'2025-03-20T10:05', fim:'', resp:'Fernanda S.', status:'Em conferência', obs:'35% concluído' },
-    { id:'CONF-004', nf:'48263', fornecedor:'VitaMax Lab', qtdNf:2100, qtdConf:2100, qtdAv:47, inicio:'2025-03-19T14:22', fim:'2025-03-19T16:55', resp:'João P.', status:'Avaria parcial', obs:'47 un amassadas' },
-    { id:'CONF-005', nf:'48244', fornecedor:'SportPower', qtdNf:3400, qtdConf:3400, qtdAv:3400, inicio:'2025-03-19T09:10', fim:'2025-03-19T11:40', resp:'João P.', status:'Bloqueada', obs:'Validade Nov/2025 — muito curta' },
-  ],
-  cq: [
-    { id:'CQ-0892', cliente:'Carola Cosmetics', nf:'48291', tipo:'Etiquetagem', qtd:480, resp:'Ana L.', prazo:'2025-03-21', obs:'Etiqueta padrão Carola v3', status:'Em execução' },
-    { id:'CQ-0891', cliente:'You Man', nf:'48285', tipo:'Montagem de Kit', qtd:120, resp:'Carlos R.', prazo:'2025-03-22', obs:'Kit promocional Q1', status:'Aguardando insumo' },
-    { id:'CQ-0890', cliente:'Donna Indiana', nf:'48277', tipo:'Etiquetagem', qtd:320, resp:'Ana L.', prazo:'2025-03-22', obs:'', status:'Na fila' },
-    { id:'CQ-0889', cliente:'Sobrebarba', nf:'48250', tipo:'Conferência de Lote', qtd:390, resp:'Carlos R.', prazo:'2025-03-20', obs:'', status:'Concluído' },
-    { id:'CQ-0888', cliente:'Carola Cosmetics', nf:'48230', tipo:'Reembalagem', qtd:85, resp:'Ana L.', prazo:'2025-03-19', obs:'Produtos sem caixa', status:'Concluído' },
-  ],
-  av: [
-    { id:'AV-0124', nf:'NF-48263 · VitaMax', causa:'Embalagem amassada/violada', qtd:47, data:'2025-03-19', acao:'Devolução ao fornecedor', resp:'João P.', status:'Aguardando retorno', obs:'' },
-    { id:'AV-0123', nf:'NF-48244 · SportPower', causa:'Validade curta/vencida', qtd:3400, data:'2025-03-19', acao:'Bloqueio total da carga', resp:'João P.', status:'Bloqueada', obs:'Validade Nov/2025' },
-    { id:'AV-0122', nf:'NF-48201 · Acessórios BR', causa:'Divergência de quantidade', qtd:12, data:'2025-03-18', acao:'Crédito em NF', resp:'Lucas M.', status:'Em tratativa', obs:'' },
-    { id:'AV-0121', nf:'NF-48188 · NaturFit', causa:'Produto úmido/molhado', qtd:8, data:'2025-03-17', acao:'Devolução ao fornecedor', resp:'Fernanda S.', status:'Aguardando coleta', obs:'' },
-  ],
-  dev: [
-    { id:'DEV-0041', nf:'NF-48263 · VitaMax', motivo:'Avaria no transporte', qtd:47, valor:2350, data:'2025-03-19', resp:'João P.', status:'Aguardando coleta' },
-    { id:'DEV-0040', nf:'NF-48244 · SportPower', motivo:'Validade vencida/curta', qtd:3400, valor:18200, data:'2025-03-19', resp:'João P.', status:'Em análise' },
-    { id:'DEV-0039', nf:'NF-48188 · NaturFit', motivo:'Produto errado', qtd:8, valor:480, data:'2025-03-17', resp:'Fernanda S.', status:'Aguardando coleta' },
-  ],
-};
-
-// ── STATE ────────────────────────────────────────
-let state = {
-  pre: [...DEMO.pre],
-  conf: [...DEMO.conf],
-  cq: [...DEMO.cq],
-  av: [...DEMO.av],
-  dev: [...DEMO.dev],
-};
+/* ═══════════════ STATE ═══════════════ */
+let state = { pre:[], conf:[], cq:[], av:[], dev:[] };
 let chartInstances = {};
+let autoRefreshTimer = null;
 
-// ── INIT ─────────────────────────────────────────
+/* ═══════════════ INIT ═══════════════ */
 document.addEventListener('DOMContentLoaded', () => {
   updateDate();
-  if (CURRENT_USER) document.getElementById('user-name-chip').textContent = CURRENT_USER;
+  prefillUser();
   if (!SHEETS_URL && !DEMO_MODE) {
     openModal('modal-config');
   } else {
-    loadAll();
+    loadAll(false);
+    startAutoRefresh();
   }
-  // Pre-fill user fields from config
+});
+
+function prefillUser() {
+  if (!CURRENT_USER) return;
   ['pre-resp','conf-resp','cq-resp','av-resp','dev-resp'].forEach(id => {
     const el = document.getElementById(id);
-    if (el && CURRENT_USER) el.value = CURRENT_USER;
+    if (el) el.value = CURRENT_USER;
   });
-  // Set now as default datetime
-  const now = new Date();
-  const localIso = new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,16);
-  ['conf-inicio'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.value = localIso;
-  });
-});
+}
 
 function updateDate() {
   const d = new Date();
   document.getElementById('live-date').textContent =
-    d.toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'short' }) +
-    ' ' + d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+    d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'}) + ' ' +
+    d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   setTimeout(updateDate, 30000);
 }
 
-// ── CONFIG ──────────────────────────────────────
+function startAutoRefresh() {
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+  autoRefreshTimer = setInterval(() => loadAll(false), 2 * 60 * 1000); // 2 min
+}
+
+/* ═══════════════ CONFIG ═══════════════ */
 function saveConfig() {
   const url = document.getElementById('cfg-url').value.trim();
   const user = document.getElementById('cfg-user').value.trim();
@@ -1048,56 +681,88 @@ function saveConfig() {
   cfg = { url, user, demo: false };
   localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
   SHEETS_URL = url; CURRENT_USER = user; DEMO_MODE = false;
-  document.getElementById('user-name-chip').textContent = user || 'Usuário';
   closeModal('modal-config');
-  loadAll();
-  toast('Configuração salva! Conectando ao Sheets…', 'success');
+  loadAll(true);
+  startAutoRefresh();
 }
 
 function enableDemo() {
-  cfg = { url:'', user:'Modo Demo', demo: true };
+  cfg = { url:'', user:'Demo', demo: true };
   localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
   DEMO_MODE = true; CURRENT_USER = 'Demo';
-  document.getElementById('user-name-chip').textContent = 'Modo Demo';
   closeModal('modal-config');
-  loadAll();
-  toast('Modo demo ativado com dados de exemplo', 'loading');
-}
-
-// ── DATA LOAD ────────────────────────────────────
-async function loadAll() {
-  if (DEMO_MODE || !SHEETS_URL) {
-    renderAll();
-    return;
-  }
-  showSyncBar(true);
-  try {
-    const res = await fetch(SHEETS_URL + '?action=getAll');
-    const data = await res.json();
-    if (data.pre)  state.pre  = data.pre;
-    if (data.conf) state.conf = data.conf;
-    if (data.cq)   state.cq   = data.cq;
-    if (data.av)   state.av   = data.av;
-    if (data.dev)  state.dev  = data.dev;
-    toast('Dados sincronizados com Google Sheets', 'success');
-  } catch(e) {
-    toast('Erro ao conectar ao Sheets. Usando dados locais.', 'error');
-  }
-  showSyncBar(false);
+  loadDemoData();
   renderAll();
 }
 
-function showSyncBar(show) {
-  const el = document.getElementById('sync-bar-vg');
-  if (el) el.style.display = show ? 'flex' : 'none';
+/* ═══════════════ LOAD DATA ═══════════════ */
+async function loadAll(showFeedback) {
+  if (DEMO_MODE || !SHEETS_URL) { loadDemoData(); renderAll(); return; }
+
+  setSyncStatus('syncing', 'Sincronizando…');
+  try {
+    const res = await fetch(SHEETS_URL + '?action=getAll&t=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const raw = await res.json();
+
+    // Remapeia cada aba usando o MAP de campos
+    if (raw.pre)  state.pre  = remap('pre',  raw.pre);
+    if (raw.conf) state.conf = remap('conf', raw.conf);
+    if (raw.cq)   state.cq   = remap('cq',   raw.cq);
+    if (raw.av)   state.av   = remap('av',   raw.av);
+    if (raw.dev)  state.dev  = remap('dev',  raw.dev);
+
+    const now = new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    setSyncStatus('ok', 'Atualizado ' + now);
+    if (showFeedback) toast('Dados sincronizados com Sheets ✓', 'success');
+  } catch(e) {
+    setSyncStatus('error', 'Erro de conexão');
+    if (showFeedback) toast('Erro ao conectar ao Sheets: ' + e.message, 'error');
+    console.error('Sheets error:', e);
+  }
+  renderAll();
 }
 
-// ── RENDER ALL ───────────────────────────────────
+function setSyncStatus(state, label) {
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  dot.className = 'sync-dot' + (state === 'syncing' ? ' syncing' : state === 'error' ? ' error' : '');
+  lbl.textContent = label;
+}
+
+/* ═══════════════ DEMO DATA ═══════════════ */
+function loadDemoData() {
+  state.pre = [
+    {id:'PRE-001',nf:'48310',lote:'2024-0320',fornecedor:'Carola Cosmetics',categoria:'Cosméticos',qtd:2400,validade:'Mar/2027',chegada:'20/03/2025 14:00',transp:'Jamef',cq:'Etiquetagem',resp:'Fernanda S.',obs:'',status:'Pré-cadastrado'},
+    {id:'PRE-002',nf:'48315',lote:'2024-0319',fornecedor:'NaturFit',categoria:'Suplementos',qtd:1800,validade:'Set/2026',chegada:'20/03/2025 16:30',transp:'Braspress',cq:'Não',resp:'Lucas M.',obs:'',status:'Pré-cadastrado'},
+    {id:'PRE-003',nf:'48320',lote:'',fornecedor:'TechAcess',categoria:'Acessórios',qtd:950,validade:'',chegada:'21/03/2025 08:00',transp:'Sequoia',cq:'Não',resp:'João P.',obs:'Solicitar NF',status:'Aguardando NF'},
+  ];
+  state.conf = [
+    {id:'CONF-001',nf:'16828',fornecedor:'sava',qtdNf:935,qtdConf:935,qtdAv:0,divergencia:0,inicio:'08/01/2026 11:41',fim:'08/01/2026 22:50',sla:'11.15',resp:'Bruna',status:'Conferido',obs:''},
+    {id:'CONF-002',nf:'16827',fornecedor:'sava',qtdNf:1,qtdConf:1,qtdAv:0,divergencia:0,inicio:'08/01/2026 11:45',fim:'08/01/2026 14:53',sla:'3.13',resp:'Bruna',status:'Conferido',obs:''},
+    {id:'CONF-003',nf:'S/NF',fornecedor:'carola Cosmetics',qtdNf:1200,qtdConf:1200,qtdAv:0,divergencia:0,inicio:'14/01/2026 10:36',fim:'15/01/2026 08:45',sla:'22.15',resp:'Igor',status:'Conferido',obs:''},
+  ];
+  state.cq = [
+    {id:'CQ-0892',cliente:'Carola Cosmetics',nf:'48291',tipo:'Etiquetagem',qtd:480,resp:'Ana L.',prazo:'21/03/2025',obs:'Etiqueta padrão Carola v3',status:'Em execução',abertura:'20/03/2025 09:00',conclusao:''},
+    {id:'CQ-0891',cliente:'You Man',nf:'48285',tipo:'Montagem de Kit',qtd:120,resp:'Carlos R.',prazo:'22/03/2025',obs:'Kit promocional Q1',status:'Aguardando insumo',abertura:'20/03/2025 09:30',conclusao:''},
+    {id:'CQ-0889',cliente:'Sobrebarba',nf:'48250',tipo:'Conferência de Lote',qtd:390,resp:'Carlos R.',prazo:'20/03/2025',obs:'',status:'Concluído',abertura:'19/03/2025 14:00',conclusao:'20/03/2025 09:00'},
+  ];
+  state.av = [
+    {id:'AV-0124',nf:'NF-48263 · VitaMax',causa:'Embalagem amassada/violada',qtd:47,acao:'Devolução ao fornecedor',resp:'João P.',obs:'Caixas chegaram amassadas',data:'19/03/2025',status:'Aguardando retorno'},
+    {id:'AV-0123',nf:'NF-48244 · SportPower',causa:'Validade curta/vencida',qtd:3400,acao:'Bloqueio total da carga',resp:'João P.',obs:'Validade Nov/2025',data:'19/03/2025',status:'Bloqueada'},
+  ];
+  state.dev = [
+    {id:'DEV-0041',nf:'NF-48263 · VitaMax',motivo:'Avaria no transporte',qtd:47,valor:2350,resp:'João P.',obs:'',data:'19/03/2025',status:'Aguardando coleta'},
+    {id:'DEV-0040',nf:'NF-48244 · SportPower',motivo:'Validade vencida/curta',qtd:3400,valor:18200,resp:'João P.',obs:'',data:'19/03/2025',status:'Em análise'},
+  ];
+  setSyncStatus('ok', 'Modo demo');
+}
+
+/* ═══════════════ RENDER ═══════════════ */
 function renderAll() {
   renderKPIs();
   renderTblRecentes();
   renderTblPre();
-  renderCardsConf();
   renderTblConf();
   renderCQ();
   renderAvDev();
@@ -1106,22 +771,19 @@ function renderAll() {
   initCharts();
 }
 
-// ── KPIs ─────────────────────────────────────────
 function renderKPIs() {
-  const avAbertos = state.av.filter(r => !['Encerrado','Devolvido'].includes(r.status)).length;
-  const cqPend = state.cq.filter(r => !['Concluído'].includes(r.status)).length;
-  const confHoje = state.conf.filter(r => r.inicio && r.inicio.startsWith(todayStr())).length;
-  const devSemana = state.dev.length;
+  const avAbertos = state.av.filter(r => r.status && !['Encerrado'].includes(r.status)).length;
+  const cqPend = state.cq.filter(r => r.status && r.status !== 'Concluído').length;
   document.getElementById('kpi-row').innerHTML = `
     <div class="kpi" style="--accent:#1D4ED8">
-      <div class="kpi-label">Receb. hoje</div>
-      <div class="kpi-val">${confHoje}</div>
-      <div class="kpi-sub">conferências iniciadas</div>
+      <div class="kpi-label">Pré-recebimentos</div>
+      <div class="kpi-val">${state.pre.length}</div>
+      <div class="kpi-sub">${state.pre.filter(r=>r.status==='Pré-cadastrado').length} aguardando</div>
     </div>
     <div class="kpi" style="--accent:#0F766E">
-      <div class="kpi-label">Pré-cadastros ativos</div>
-      <div class="kpi-val">${state.pre.filter(r=>r.status!=='Recebido').length}</div>
-      <div class="kpi-sub">aguardando chegada</div>
+      <div class="kpi-label">Conferências</div>
+      <div class="kpi-val">${state.conf.length}</div>
+      <div class="kpi-sub">${state.conf.filter(r=>r.status==='Conferido').length} concluídas</div>
     </div>
     <div class="kpi" style="--accent:#6D28D9">
       <div class="kpi-label">CQ pendente</div>
@@ -1135,183 +797,137 @@ function renderKPIs() {
     </div>
     <div class="kpi" style="--accent:#B45309">
       <div class="kpi-label">Devoluções</div>
-      <div class="kpi-val">${devSemana}</div>
-      <div class="kpi-sub">registradas no período</div>
-    </div>
-  `;
+      <div class="kpi-val">${state.dev.length}</div>
+      <div class="kpi-sub">registradas</div>
+    </div>`;
+
   document.getElementById('kpi-cq-row').innerHTML = `
     <div class="kpi" style="--accent:#6D28D9">
       <div class="kpi-label">OS abertas</div>
       <div class="kpi-val">${state.cq.filter(r=>r.status!=='Concluído').length}</div>
     </div>
     <div class="kpi" style="--accent:#0F766E">
-      <div class="kpi-label">OS concluídas</div>
+      <div class="kpi-label">Concluídas</div>
       <div class="kpi-val">${state.cq.filter(r=>r.status==='Concluído').length}</div>
     </div>
     <div class="kpi" style="--accent:#1D4ED8">
-      <div class="kpi-label">Itens em adequação</div>
+      <div class="kpi-label">Itens em fila</div>
       <div class="kpi-val">${state.cq.filter(r=>r.status!=='Concluído').reduce((a,r)=>a+(+r.qtd||0),0)}</div>
-    </div>
-  `;
+    </div>`;
 }
 
-function todayStr() {
-  return new Date().toISOString().slice(0,10);
-}
-
-// ── TABELAS ──────────────────────────────────────
 function renderTblRecentes() {
-  const rows = [...state.conf].sort((a,b)=>b.inicio?.localeCompare(a.inicio||'')).slice(0,8);
-  const tbody = document.getElementById('tbl-recentes');
-  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7"><div class="empty"><div class="empty-icon">📭</div>Nenhum recebimento registrado</div></td></tr>'; return; }
-  tbody.innerHTML = rows.map(r => `<tr>
-    <td><span style="font-family:var(--mono);font-size:11px">NF-${r.nf}</span></td>
-    <td>${r.fornecedor}</td>
-    <td>—</td>
-    <td>${r.qtdConf}</td>
-    <td>${fmtDt(r.inicio)}</td>
-    <td>${r.resp||'—'}</td>
-    <td>${pillConf(r.status)}</td>
-  </tr>`).join('');
+  const rows = [...state.conf].slice(0, 10);
+  document.getElementById('tbl-recentes').innerHTML = rows.length
+    ? rows.map(r => `<tr>
+        <td><span style="font-family:var(--mono);font-size:11px">${r.nf||'—'}</span></td>
+        <td>${r.fornecedor||'—'}</td>
+        <td>${r.qtdNf||'—'}</td>
+        <td>${r.qtdConf||'—'}</td>
+        <td style="color:${+r.qtdAv>0?'var(--red)':'var(--muted)'}">${r.qtdAv||'0'}</td>
+        <td>${r.inicio||'—'}</td>
+        <td>${r.resp||'—'}</td>
+        <td>${pillConf(r.status)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="8"><div class="empty"><div class="empty-icon">📭</div>Nenhuma conferência ainda</div></td></tr>';
 }
 
 function renderTblPre() {
-  const tbody = document.getElementById('tbl-pre');
-  const rows = state.pre;
-  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="10"><div class="empty"><div class="empty-icon">📋</div>Nenhum pré-recebimento registrado</div></td></tr>'; return; }
-  tbody.innerHTML = rows.map((r,i) => `<tr>
-    <td><span style="font-family:var(--mono);font-size:11px">NF-${r.nf||'—'}</span></td>
-    <td>${r.fornecedor}</td>
-    <td>${r.categoria}</td>
-    <td>${fmt(r.qtd)}</td>
-    <td>${fmtDt(r.chegada)}</td>
-    <td>${r.lote||'—'}</td>
-    <td>${r.validade||'—'}</td>
-    <td>${r.resp||'—'}</td>
-    <td>${pillPre(r.status)}</td>
-    <td>
-      <button class="btn btn-ghost btn-sm" onclick="movToConf(${i})">Iniciar conf.</button>
-    </td>
-  </tr>`).join('');
-}
-
-function renderCardsConf() {
-  const em = state.conf.filter(r => r.status === 'Em conferência');
-  const el = document.getElementById('cards-conf');
-  if (!em.length) { el.innerHTML = ''; return; }
-  el.innerHTML = em.map(r => {
-    const pct = r.qtdNf ? Math.round((r.qtdConf/r.qtdNf)*100) : 0;
-    return `<div class="card" style="padding:14px">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
-        <div>
-          <div style="font-size:11px;color:var(--muted);font-family:var(--mono)">NF-${r.nf}</div>
-          <div style="font-size:14px;font-weight:600">${r.fornecedor}</div>
-        </div>
-        ${pillConf(r.status)}
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px;margin-bottom:10px">
-        <div><span style="color:var(--muted)">NF: </span><strong>${fmt(r.qtdNf)}</strong></div>
-        <div><span style="color:var(--muted)">Conf.: </span><strong>${fmt(r.qtdConf)}</strong></div>
-        <div><span style="color:var(--muted)">Avaria: </span><strong style="color:var(--red)">${fmt(r.qtdAv)}</strong></div>
-        <div><span style="color:var(--muted)">Resp.: </span><strong>${r.resp||'—'}</strong></div>
-      </div>
-      <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Progresso: ${pct}%</div>
-      <div class="progress-bg"><div class="progress-fill" style="width:${pct}%;background:var(--teal)"></div></div>
-    </div>`;
-  }).join('');
+  document.getElementById('tbl-pre').innerHTML = state.pre.length
+    ? state.pre.map(r => `<tr>
+        <td><span style="font-family:var(--mono);font-size:11px">${r.id||'—'}</span></td>
+        <td>${r.nf||'—'}</td>
+        <td>${r.lote||'—'}</td>
+        <td>${r.fornecedor||'—'}</td>
+        <td>${r.categoria||'—'}</td>
+        <td>${r.qtd||'—'}</td>
+        <td>${r.validade||'—'}</td>
+        <td>${r.chegada||'—'}</td>
+        <td>${r.transp||'—'}</td>
+        <td>${r.cq||'—'}</td>
+        <td>${r.resp||'—'}</td>
+        <td>${pillPre(r.status)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="12"><div class="empty"><div class="empty-icon">📋</div>Nenhum pré-recebimento</div></td></tr>';
 }
 
 function renderTblConf() {
-  const tbody = document.getElementById('tbl-conf');
-  const rows = [...state.conf].sort((a,b)=>b.inicio?.localeCompare(a.inicio||''));
-  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="10"><div class="empty"><div class="empty-icon">📋</div>Nenhuma conferência registrada</div></td></tr>'; return; }
-  tbody.innerHTML = rows.map(r => {
-    const div = (+r.qtdConf||0) - (+r.qtdNf||0);
-    return `<tr>
-      <td><span style="font-family:var(--mono);font-size:11px">NF-${r.nf}</span></td>
-      <td>${r.fornecedor}</td>
-      <td>${fmt(r.qtdNf)}</td>
-      <td>${fmt(r.qtdConf)}</td>
-      <td style="color:${div<0?'var(--red)':div>0?'var(--amber)':'var(--green)'}">${div===0?'OK':div>0?'+'+div:div}</td>
-      <td style="color:${+r.qtdAv>0?'var(--red)':'var(--muted)'}">${+r.qtdAv>0?r.qtdAv:'—'}</td>
-      <td>${fmtDt(r.inicio)}</td>
-      <td>${fmtDt(r.fim)||'—'}</td>
-      <td>${r.resp||'—'}</td>
-      <td>${pillConf(r.status)}</td>
-    </tr>`;
-  }).join('');
+  document.getElementById('tbl-conf').innerHTML = state.conf.length
+    ? state.conf.map(r => {
+        const div = (r.divergencia !== '' && r.divergencia !== undefined) ? r.divergencia : ((+r.qtdConf||0)-(+r.qtdNf||0));
+        const divColor = +div < 0 ? 'var(--red)' : +div > 0 ? 'var(--amber)' : 'var(--green)';
+        return `<tr>
+          <td><span style="font-family:var(--mono);font-size:11px">${r.id||'—'}</span></td>
+          <td>${r.nf||'—'}</td>
+          <td>${r.fornecedor||'—'}</td>
+          <td>${r.qtdNf||'—'}</td>
+          <td>${r.qtdConf||'—'}</td>
+          <td style="color:${+r.qtdAv>0?'var(--red)':'var(--muted)'}">${r.qtdAv||'0'}</td>
+          <td style="color:${divColor};font-weight:600">${+div===0?'OK':div}</td>
+          <td>${r.inicio||'—'}</td>
+          <td>${r.fim||'—'}</td>
+          <td>${r.sla||'—'}</td>
+          <td>${r.resp||'—'}</td>
+          <td>${pillConf(r.status)}</td>
+          <td style="color:var(--muted);font-size:11px;max-width:180px">${r.obs||'—'}</td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="13"><div class="empty"><div class="empty-icon">📋</div>Nenhuma conferência</div></td></tr>';
 }
 
 function renderCQ() {
-  const tbody = document.getElementById('tbl-cq');
-  if (!tbody) return;
-  tbody.innerHTML = state.cq.map(r => `<tr>
-    <td><span style="font-family:var(--mono);font-size:11px">${r.id}</span></td>
-    <td>${r.cliente}</td>
-    <td>${r.tipo}</td>
-    <td>${fmt(r.qtd)}</td>
-    <td>${fmtDt(r.abertura||r.prazo)||'—'}</td>
-    <td>${r.prazo||'—'}</td>
-    <td>${r.resp||'—'}</td>
-    <td style="color:var(--muted);font-size:11px">${r.obs||'—'}</td>
-    <td>${pillCQ(r.status)}</td>
-    <td>
-      ${r.status!=='Concluído'?`<button class="btn btn-ghost btn-sm" onclick="concluirCQ('${r.id}')">Concluir</button>`:''}
-    </td>
-  </tr>`).join('');
-
-  // Fila por cliente
-  const clientes = {};
-  state.cq.filter(r=>r.status!=='Concluído').forEach(r=>{ clientes[r.cliente]=(clientes[r.cliente]||0)+1; });
-  const max = Math.max(...Object.values(clientes),1);
-  document.getElementById('fila-cq-body').innerHTML = Object.entries(clientes).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`
-    <div class="sla-row">
-      <div class="sla-lbl">${c}</div>
-      <div class="progress-bg" style="flex:1"><div class="progress-fill" style="width:${(n/max)*100}%;background:var(--purple)"></div></div>
-      <div class="sla-pct">${n} OS</div>
-    </div>`).join('') || '<div style="color:var(--muted);font-size:12px;padding:8px">Nenhuma OS em aberto</div>';
+  document.getElementById('tbl-cq').innerHTML = state.cq.length
+    ? state.cq.map(r => `<tr>
+        <td><span style="font-family:var(--mono);font-size:11px">${r.id||'—'}</span></td>
+        <td>${r.cliente||'—'}</td>
+        <td>${r.nf||'—'}</td>
+        <td>${r.tipo||'—'}</td>
+        <td>${r.qtd||'—'}</td>
+        <td>${r.resp||'—'}</td>
+        <td>${r.prazo||'—'}</td>
+        <td style="font-size:11px;color:var(--muted);max-width:200px">${r.obs||'—'}</td>
+        <td>${pillCQ(r.status)}</td>
+        <td>${r.abertura||'—'}</td>
+        <td>${r.conclusao||'—'}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="11"><div class="empty"><div class="empty-icon">🔧</div>Nenhuma OS de CQ</div></td></tr>';
 }
 
 function renderAvDev() {
-  const tbAv = document.getElementById('tbl-av');
-  const tbDev = document.getElementById('tbl-dev');
-  tbAv.innerHTML = state.av.map(r => `<tr>
-    <td><span style="font-family:var(--mono);font-size:11px">${r.id}</span></td>
-    <td>${r.nf}</td>
-    <td>${r.causa}</td>
-    <td>${fmt(r.qtd)}</td>
-    <td>${r.data||'—'}</td>
-    <td>${r.acao}</td>
-    <td>${r.resp||'—'}</td>
-    <td>${pillAv(r.status)}</td>
-    <td>
-      ${r.status!=='Encerrado'?`<button class="btn btn-ghost btn-sm" onclick="encerrarAv('${r.id}')">Encerrar</button>`:''}
-    </td>
-  </tr>`).join('') || '<tr><td colspan="9"><div class="empty">Nenhuma avaria registrada</div></td></tr>';
+  document.getElementById('tbl-av').innerHTML = state.av.length
+    ? state.av.map(r => `<tr>
+        <td><span style="font-family:var(--mono);font-size:11px">${r.id||'—'}</span></td>
+        <td>${r.nf||'—'}</td>
+        <td>${r.causa||'—'}</td>
+        <td>${r.qtd||'—'}</td>
+        <td>${r.acao||'—'}</td>
+        <td>${r.resp||'—'}</td>
+        <td style="font-size:11px;color:var(--muted)">${r.obs||'—'}</td>
+        <td>${r.data||'—'}</td>
+        <td>${pillAv(r.status)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="9"><div class="empty">Nenhuma avaria</div></td></tr>';
 
-  tbDev.innerHTML = state.dev.map(r => `<tr>
-    <td><span style="font-family:var(--mono);font-size:11px">${r.id}</span></td>
-    <td>${r.nf}</td>
-    <td>${r.motivo}</td>
-    <td>${fmt(r.qtd)}</td>
-    <td>R$ ${(+r.valor||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
-    <td>${r.data||'—'}</td>
-    <td>${r.resp||'—'}</td>
-    <td>${pillAv(r.status)}</td>
-    <td>
-      ${r.status!=='Devolvido'?`<button class="btn btn-ghost btn-sm" onclick="encerrarDev('${r.id}')">Encerrar</button>`:''}
-    </td>
-  </tr>`).join('') || '<tr><td colspan="9"><div class="empty">Nenhuma devolução registrada</div></td></tr>';
+  document.getElementById('tbl-dev').innerHTML = state.dev.length
+    ? state.dev.map(r => `<tr>
+        <td><span style="font-family:var(--mono);font-size:11px">${r.id||'—'}</span></td>
+        <td>${r.nf||'—'}</td>
+        <td>${r.motivo||'—'}</td>
+        <td>${r.qtd||'—'}</td>
+        <td>${r.valor ? 'R$ ' + Number(r.valor).toLocaleString('pt-BR',{minimumFractionDigits:2}) : '—'}</td>
+        <td>${r.resp||'—'}</td>
+        <td style="font-size:11px;color:var(--muted)">${r.obs||'—'}</td>
+        <td>${r.data||'—'}</td>
+        <td>${pillAv(r.status)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="9"><div class="empty">Nenhuma devolução</div></td></tr>';
 }
 
 function renderSLA() {
   const etapas = [
-    { nome:'Descarga', pct:94, cor:'#15803D' },
-    { nome:'Conferência NF', pct:88, cor:'#15803D' },
-    { nome:'Controle CQ', pct:71, cor:'#B45309' },
-    { nome:'Etiquetagem', pct:65, cor:'#B45309' },
-    { nome:'Entrada WMS', pct:91, cor:'#15803D' },
-    { nome:'Guarda', pct:58, cor:'#B91C1C' },
+    {nome:'Descarga',pct:94,cor:'#15803D'},{nome:'Conferência NF',pct:88,cor:'#15803D'},
+    {nome:'Controle CQ',pct:71,cor:'#B45309'},{nome:'Etiquetagem',pct:65,cor:'#B45309'},
+    {nome:'Entrada WMS',pct:91,cor:'#15803D'},{nome:'Guarda',pct:58,cor:'#B91C1C'},
   ];
   document.getElementById('sla-etapas').innerHTML = etapas.map(e => `
     <div class="sla-row">
@@ -1321,329 +937,218 @@ function renderSLA() {
     </div>`).join('');
 
   document.getElementById('gargalos-list').innerHTML = [
-    { icon:'🔴', nome:'Guarda / Endereçamento', desc:'Etapa mais lenta — fila média 3,2h após entrada WMS', impact:'+68min', cor:'var(--red-lt)' },
-    { icon:'🟡', nome:'Etiquetagem / Adequação CQ', desc:'Volume de kits aumentou 22% no mês. Carola e You Man geram maior demanda.', impact:'+41min', cor:'var(--amber-lt)' },
-    { icon:'🟡', nome:'Conferência de suplementos', desc:'Checagem de validade por lote — processo manual sem integração ainda.', impact:'+33min', cor:'var(--amber-lt)' },
-    { icon:'🟢', nome:'Descarga / Recebimento físico', desc:'Dentro do SLA na maioria dos dias. Picos às terças e quintas.', impact:'Controlado', cor:'var(--green-lt)' },
+    {icon:'🔴',nome:'Guarda / Endereçamento',desc:'+68min acima do SLA',cor:'var(--red-lt)'},
+    {icon:'🟡',nome:'Etiquetagem / CQ',desc:'+41min — volume de kits cresceu 22%',cor:'var(--amber-lt)'},
+    {icon:'🟡',nome:'Suplementos',desc:'+33min — checagem manual de validade',cor:'var(--amber-lt)'},
+    {icon:'🟢',nome:'Descarga',desc:'Dentro do SLA na maioria dos dias',cor:'var(--green-lt)'},
   ].map(g => `
-    <div class="card mb12" style="padding:14px;display:flex;align-items:center;gap:12px">
-      <div style="width:36px;height:36px;border-radius:9px;background:${g.cor};display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">${g.icon}</div>
-      <div style="flex:1">
-        <div style="font-size:13px;font-weight:600">${g.nome}</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:2px">${g.desc}</div>
+    <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
+      <div style="font-size:16px">${g.icon}</div>
+      <div>
+        <div style="font-size:12px;font-weight:600">${g.nome}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">${g.desc}</div>
       </div>
-      <div style="font-size:13px;font-weight:700;font-family:var(--mono);color:var(--muted)">${g.impact}</div>
     </div>`).join('');
 }
 
 function updateBadges() {
-  document.getElementById('badge-pre').textContent = state.pre.filter(r=>r.status!=='Recebido').length;
+  document.getElementById('badge-pre').textContent = state.pre.filter(r=>r.status && r.status!=='Recebido').length;
   document.getElementById('badge-conf').textContent = state.conf.filter(r=>r.status==='Em conferência').length;
-  document.getElementById('badge-cq').textContent = state.cq.filter(r=>!['Concluído'].includes(r.status)).length;
-  document.getElementById('badge-av').textContent = state.av.filter(r=>r.status!=='Encerrado').length + state.dev.filter(r=>r.status!=='Devolvido').length;
+  document.getElementById('badge-cq').textContent = state.cq.filter(r=>r.status && r.status!=='Concluído').length;
+  document.getElementById('badge-av').textContent = state.av.filter(r=>r.status && r.status!=='Encerrado').length + state.dev.filter(r=>r.status && !['Devolvido','Encerrado'].includes(r.status)).length;
 }
 
-// ── CHARTS ───────────────────────────────────────
+/* ═══════════════ CHARTS ═══════════════ */
 function initCharts() {
-  const blue='#1D4ED8', teal='#0F766E', amber='#B45309', red='#B91C1C', green='#15803D', purple='#6D28D9', gray='#9CA3AF';
-  const def = { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } } };
+  const def = {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}};
+  const blue='#1D4ED8',teal='#0F766E',amber='#B45309',red='#B91C1C',green='#15803D',purple='#6D28D9',gray='#9CA3AF';
 
-  makeChart('chart-vol', 'bar', {
-    labels: ['S1 Fev','S2 Fev','S3 Fev','S4 Fev','S1 Mar','S2 Mar','S3 Mar','S4 Mar'],
-    datasets: [
-      { label:'Cosméticos', data:[42,38,51,45,48,55,60,28], backgroundColor:blue, borderRadius:4, stack:'s' },
-      { label:'Suplementos', data:[18,22,20,25,24,28,30,12], backgroundColor:teal, borderRadius:4, stack:'s' },
-      { label:'Acessórios', data:[8,10,9,11,10,12,14,5], backgroundColor:purple, borderRadius:4, stack:'s' },
-    ]
-  }, { ...def, scales:{ x:{ stacked:true, grid:{ display:false } }, y:{ stacked:true, grid:{ color:'rgba(0,0,0,.06)' } } }, plugins:{ legend:{ display:true, position:'top', labels:{ font:{ size:11 }, boxWidth:10, padding:14 } } } });
-
-  const statusCount = {
-    'Conferido': state.conf.filter(r=>r.status==='Conferido').length,
-    'Em conf.': state.conf.filter(r=>r.status==='Em conferência').length,
-    'Avaria': state.conf.filter(r=>r.status==='Avaria parcial').length,
-    'Bloqueada': state.conf.filter(r=>r.status==='Bloqueada').length,
-  };
-  makeChart('chart-status', 'doughnut', {
-    labels: Object.keys(statusCount),
-    datasets: [{ data: Object.values(statusCount), backgroundColor:[green,blue,amber,red], borderWidth:0, hoverOffset:4 }]
-  }, { ...def, cutout:'68%', plugins:{ legend:{ display:true, position:'bottom', labels:{ font:{ size:11 }, boxWidth:10, padding:12 } } } });
+  const statusCount = {};
+  state.conf.forEach(r=>{ if(r.status) statusCount[r.status]=(statusCount[r.status]||0)+1; });
+  makeChart('chart-status','doughnut',{
+    labels:Object.keys(statusCount),
+    datasets:[{data:Object.values(statusCount),backgroundColor:[green,blue,amber,red,purple,gray].slice(0,Object.keys(statusCount).length),borderWidth:0,hoverOffset:4}]
+  },{...def,cutout:'65%',plugins:{legend:{display:true,position:'bottom',labels:{font:{size:11},boxWidth:10,padding:10}}}});
 
   const tiposCQ = {};
-  state.cq.forEach(r=>{ tiposCQ[r.tipo]=(tiposCQ[r.tipo]||0)+(+r.qtd||0); });
-  makeChart('chart-cq-tipo', 'bar', {
-    labels: Object.keys(tiposCQ),
-    datasets: [{ data: Object.values(tiposCQ), backgroundColor:[blue,teal,purple,amber,gray], borderRadius:4 }]
-  }, { ...def, indexAxis:'y', scales:{ x:{ grid:{ color:'rgba(0,0,0,.06)' } }, y:{ grid:{ display:false } } } });
+  state.cq.forEach(r=>{ if(r.tipo) tiposCQ[r.tipo]=(tiposCQ[r.tipo]||0)+(+r.qtd||0); });
+  makeChart('chart-cq-tipo','bar',{
+    labels:Object.keys(tiposCQ),
+    datasets:[{data:Object.values(tiposCQ),backgroundColor:[purple,blue,teal,amber,gray],borderRadius:4}]
+  },{...def,indexAxis:'y',scales:{x:{grid:{color:'rgba(0,0,0,.06)'}},y:{grid:{display:false}}}});
 
   const causas = {};
-  state.av.forEach(r=>{ causas[r.causa]=(causas[r.causa]||0)+1; });
-  makeChart('chart-av-causa', 'bar', {
-    labels: Object.keys(causas),
-    datasets: [{ data: Object.values(causas), backgroundColor:[red,amber,blue,teal,gray], borderRadius:4 }]
-  }, { ...def, indexAxis:'y', scales:{ x:{ grid:{ color:'rgba(0,0,0,.06)' } }, y:{ grid:{ display:false } } } });
+  state.av.forEach(r=>{ if(r.causa) causas[r.causa]=(causas[r.causa]||0)+1; });
+  makeChart('chart-av-causa','bar',{
+    labels:Object.keys(causas),
+    datasets:[{data:Object.values(causas),backgroundColor:[red,amber,blue,teal,gray],borderRadius:4}]
+  },{...def,indexAxis:'y',scales:{x:{grid:{color:'rgba(0,0,0,.06)'}},y:{grid:{display:false}}}});
 
   const motivos = {};
-  state.dev.forEach(r=>{ motivos[r.motivo]=(motivos[r.motivo]||0)+1; });
-  makeChart('chart-dev-motivo', 'doughnut', {
-    labels: Object.keys(motivos),
-    datasets: [{ data: Object.values(motivos), backgroundColor:[red,amber,blue,teal,gray], borderWidth:0, hoverOffset:4 }]
-  }, { ...def, cutout:'62%', plugins:{ legend:{ display:true, position:'bottom', labels:{ font:{ size:11 }, boxWidth:10, padding:10 } } } });
-
-  makeChart('chart-sla', 'line', {
-    labels: ['11/3','12/3','13/3','14/3','17/3','18/3','19/3','20/3','Hoje'],
-    datasets: [
-      { label:'SLA real (h)', data:[1.9,2.1,2.5,2.2,1.8,2.6,2.3,2.0,2.2], borderColor:blue, backgroundColor:'rgba(29,78,216,.07)', tension:.3, fill:true, pointRadius:3 },
-      { label:'Meta', data:[1.93,1.93,1.93,1.93,1.93,1.93,1.93,1.93,1.93], borderColor:red, borderDash:[4,3], tension:0, pointRadius:0, borderWidth:1.5 },
-    ]
-  }, { ...def, scales:{ x:{ grid:{ display:false } }, y:{ grid:{ color:'rgba(0,0,0,.06)' }, min:1, max:3 } }, plugins:{ legend:{ display:true, position:'top', labels:{ font:{ size:11 }, boxWidth:10, padding:14 } } } });
+  state.dev.forEach(r=>{ if(r.motivo) motivos[r.motivo]=(motivos[r.motivo]||0)+1; });
+  makeChart('chart-dev-motivo','doughnut',{
+    labels:Object.keys(motivos),
+    datasets:[{data:Object.values(motivos),backgroundColor:[red,amber,blue,teal,gray],borderWidth:0,hoverOffset:4}]
+  },{...def,cutout:'60%',plugins:{legend:{display:true,position:'bottom',labels:{font:{size:11},boxWidth:10,padding:10}}}});
 }
 
-function makeChart(id, type, data, options) {
+function makeChart(id,type,data,options) {
   const canvas = document.getElementById(id);
   if (!canvas) return;
   if (chartInstances[id]) { chartInstances[id].destroy(); }
-  chartInstances[id] = new Chart(canvas, { type, data, options });
+  chartInstances[id] = new Chart(canvas,{type,data,options});
 }
 
-// ── SUBMITS ──────────────────────────────────────
+/* ═══════════════ SUBMITS → SHEETS ═══════════════ */
 async function submitPre() {
-  const nf = document.getElementById('pre-nf').value.trim();
-  const forn = document.getElementById('pre-fornecedor').value;
-  const cat = document.getElementById('pre-categoria').value;
-  const qtd = document.getElementById('pre-qtd').value;
-  const chegada = document.getElementById('pre-chegada').value;
-  if (!nf || !forn || !cat || !qtd || !chegada) { toast('Preencha os campos obrigatórios', 'error'); return; }
+  const nf=v('pre-nf'),forn=vSelect('pre-fornecedor','pre-fornecedor-outro'),cat=v('pre-categoria'),qtd=v('pre-qtd'),chegada=v('pre-chegada');
+  if(!nf||!forn||!cat||!qtd) { toast('Preencha os campos obrigatórios','error'); return; }
   const record = {
-    id: 'PRE-' + Date.now(),
-    nf, lote: document.getElementById('pre-lote').value,
-    fornecedor: forn, categoria: cat, qtd: +qtd,
-    validade: document.getElementById('pre-validade').value,
-    chegada, transp: document.getElementById('pre-transp').value,
-    cq: document.getElementById('pre-cq').value,
-    resp: document.getElementById('pre-resp').value || CURRENT_USER,
-    obs: document.getElementById('pre-obs').value,
-    status: 'Pré-cadastrado',
-    criadoEm: new Date().toISOString(),
+    'ID':'PRE-'+Date.now(),'NF':nf,'Lote':v('pre-lote'),'Fornecedor':forn,
+    'Categoria':cat,'Qtd Prevista':+qtd,'Validade Lote':v('pre-validade'),
+    'Prev. Chegada':chegada,'Transportadora':vSelect('pre-transp','pre-transp-outro'),
+    'Requer CQ':v('pre-cq'),'Responsável':vSelect('pre-resp','pre-resp-outro')||CURRENT_USER,
+    'Observações':v('pre-obs'),'Status':'Pré-cadastrado','Criado Em':nowStr()
   };
-  state.pre.unshift(record);
   await sendToSheets('pre', record);
   closeModal('modal-pre');
-  renderAll();
-  toast('Pré-recebimento salvo!', 'success');
-  document.getElementById('pre-nf').value='';
+  toast('Pré-recebimento salvo!','success');
+  setTimeout(()=>loadAll(false), 1500);
 }
 
 async function submitConf() {
-  const nf = document.getElementById('conf-nf').value.trim();
-  const forn = document.getElementById('conf-fornecedor').value;
-  if (!nf || !forn) { toast('Preencha NF e fornecedor', 'error'); return; }
+  const nf=v('conf-nf'),forn=vSelect('conf-forn','conf-forn-outro');
+  if(!nf||!forn) { toast('Preencha NF e Fornecedor','error'); return; }
+  const qtdNf=+v('conf-qtd-nf')||0, qtdConf=+v('conf-qtd-conf')||0, qtdAv=+v('conf-qtd-av')||0;
   const record = {
-    id: 'CONF-' + Date.now(),
-    nf, fornecedor: forn,
-    qtdNf: +document.getElementById('conf-qtd-nf').value || 0,
-    qtdConf: +document.getElementById('conf-qtd-conf').value || 0,
-    qtdAv: +document.getElementById('conf-qtd-av').value || 0,
-    inicio: document.getElementById('conf-inicio').value,
-    fim: document.getElementById('conf-fim').value,
-    resp: document.getElementById('conf-resp').value || CURRENT_USER,
-    status: document.getElementById('conf-status').value,
-    obs: document.getElementById('conf-obs').value,
-    criadoEm: new Date().toISOString(),
+    'ID':'CONF-'+Date.now(),'NF':nf,'Fornecedor':forn,
+    'Qtd NF':qtdNf,'Qtd Conf.':qtdConf,'Qtd Avaria':qtdAv,
+    'Divergência':qtdConf-qtdNf,
+    'Início':v('conf-inicio'),'Fim':v('conf-fim'),
+    'SLA (h)':'','Responsável':vSelect('conf-resp','conf-resp-outro')||CURRENT_USER,
+    'Status':v('conf-status'),'Observações':v('conf-obs'),'Criado Em':nowStr()
   };
-  state.conf.unshift(record);
   await sendToSheets('conf', record);
   closeModal('modal-conf');
-  renderAll();
-  toast('Conferência registrada!', 'success');
+  toast('Conferência registrada!','success');
+  setTimeout(()=>loadAll(false), 1500);
 }
 
 async function submitCQ() {
-  const cliente = document.getElementById('cq-cliente').value;
-  const tipo = document.getElementById('cq-tipo').value;
-  const qtd = document.getElementById('cq-qtd').value;
-  if (!cliente || !tipo || !qtd) { toast('Preencha cliente, tipo e quantidade', 'error'); return; }
-  const id = 'CQ-' + String(state.cq.length + 901).padStart(4,'0');
+  const cliente=vSelect('cq-cliente','cq-cliente-outro'),tipo=v('cq-tipo'),qtd=v('cq-qtd');
+  if(!cliente||!tipo||!qtd) { toast('Preencha cliente, tipo e quantidade','error'); return; }
   const record = {
-    id, cliente, tipo, qtd: +qtd,
-    nf: document.getElementById('cq-nf').value,
-    resp: document.getElementById('cq-resp').value || CURRENT_USER,
-    prazo: document.getElementById('cq-prazo').value,
-    obs: document.getElementById('cq-obs').value,
-    status: 'Na fila',
-    abertura: new Date().toISOString(),
+    'OS':'CQ-'+Date.now(),'Cliente':cliente,'NF':v('cq-nf'),
+    'Tipo Adequação':tipo,'Qtd':+qtd,
+    'Responsável':vSelect('cq-resp','cq-resp-outro')||CURRENT_USER,'Prazo':v('cq-prazo'),
+    'Observações / Instruções':v('cq-obs'),'Status':'Na fila',
+    'Abertura':nowStr(),'Conclusão':''
   };
-  state.cq.unshift(record);
   await sendToSheets('cq', record);
   closeModal('modal-cq');
-  renderAll();
-  toast('OS de CQ aberta: ' + id, 'success');
+  toast('OS de CQ aberta!','success');
+  setTimeout(()=>loadAll(false), 1500);
 }
 
 async function submitAv() {
-  const nf = document.getElementById('av-nf').value.trim();
-  const causa = document.getElementById('av-causa').value;
-  if (!nf || !causa) { toast('Preencha NF/Fornecedor e Causa', 'error'); return; }
-  const id = 'AV-' + String(state.av.length + 125).padStart(4,'0');
+  const nf=v('av-nf'),causa=v('av-causa');
+  if(!nf||!causa) { toast('Preencha NF e Causa','error'); return; }
   const record = {
-    id, nf, causa,
-    qtd: +document.getElementById('av-qtd').value || 0,
-    acao: document.getElementById('av-acao').value,
-    resp: document.getElementById('av-resp').value || CURRENT_USER,
-    obs: document.getElementById('av-obs').value,
-    data: todayStr(), status: 'Em análise',
+    'ID':'AV-'+Date.now(),'NF / Fornecedor':nf,'Causa':causa,
+    'Qtd':+v('av-qtd')||0,'Ação Tomada':v('av-acao'),
+    'Responsável':vSelect('av-resp','av-resp-outro')||CURRENT_USER,'Descrição':v('av-obs'),
+    'Data':todayStr(),'Status':'Em análise','Encerramento':''
   };
-  state.av.unshift(record);
   await sendToSheets('av', record);
   closeModal('modal-av');
-  renderAll();
-  toast('Avaria registrada: ' + id, 'error');
+  toast('Avaria registrada!','error');
+  setTimeout(()=>loadAll(false), 1500);
 }
 
 async function submitDev() {
-  const nf = document.getElementById('dev-nf').value.trim();
-  const motivo = document.getElementById('dev-motivo').value;
-  if (!nf || !motivo) { toast('Preencha NF e motivo', 'error'); return; }
-  const id = 'DEV-' + String(state.dev.length + 42).padStart(4,'0');
+  const nf=v('dev-nf'),motivo=v('dev-motivo');
+  if(!nf||!motivo) { toast('Preencha NF e Motivo','error'); return; }
   const record = {
-    id, nf, motivo,
-    qtd: +document.getElementById('dev-qtd').value || 0,
-    valor: +document.getElementById('dev-valor').value || 0,
-    resp: document.getElementById('dev-resp').value || CURRENT_USER,
-    obs: document.getElementById('dev-obs').value,
-    data: todayStr(), status: 'Em análise',
+    'ID':'DEV-'+Date.now(),'NF / Fornecedor':nf,'Motivo':motivo,
+    'Qtd':+v('dev-qtd')||0,'Valor Est. (R$)':+v('dev-valor')||0,
+    'Responsável':vSelect('dev-resp','dev-resp-outro')||CURRENT_USER,'Observações':v('dev-obs'),
+    'Data':todayStr(),'Status':'Em análise','Encerramento':''
   };
-  state.dev.unshift(record);
   await sendToSheets('dev', record);
   closeModal('modal-dev');
-  renderAll();
-  toast('Devolução registrada: ' + id, 'success');
+  toast('Devolução registrada!','success');
+  setTimeout(()=>loadAll(false), 1500);
 }
 
-// ── ACTIONS ──────────────────────────────────────
-function movToConf(i) {
-  const r = state.pre[i];
-  document.getElementById('conf-nf').value = r.nf;
-  document.getElementById('conf-fornecedor').value = r.fornecedor;
-  document.getElementById('conf-qtd-nf').value = r.qtd;
-  openModal('modal-conf');
-}
-
-function concluirCQ(id) {
-  const r = state.cq.find(x=>x.id===id);
-  if (r) { r.status = 'Concluído'; sendToSheets('cq-update', { id, status:'Concluído' }); renderAll(); toast('OS ' + id + ' concluída', 'success'); }
-}
-
-function encerrarAv(id) {
-  const r = state.av.find(x=>x.id===id);
-  if (r) { r.status = 'Encerrado'; sendToSheets('av-update', { id, status:'Encerrado' }); renderAll(); toast('Avaria ' + id + ' encerrada', 'success'); }
-}
-
-function encerrarDev(id) {
-  const r = state.dev.find(x=>x.id===id);
-  if (r) { r.status = 'Devolvido'; sendToSheets('dev-update', { id, status:'Devolvido' }); renderAll(); toast('Devolução ' + id + ' encerrada', 'success'); }
-}
-
-function filterPre(status) {
-  // visual filter — full implementation connects to renderTblPre
-  renderTblPre();
-}
-
-// ── GOOGLE SHEETS INTEGRATION ────────────────────
 async function sendToSheets(sheet, record) {
   if (!SHEETS_URL || DEMO_MODE) return;
   try {
     await fetch(SHEETS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sheet, record }),
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({sheet, record})
     });
-  } catch(e) {
-    console.warn('Sheets sync error:', e);
-  }
+  } catch(e) { console.warn('Sheets POST error:', e); }
 }
 
-// ── HELPERS ──────────────────────────────────────
-function fmt(n) { return (+n||0).toLocaleString('pt-BR'); }
-function fmtDt(dt) {
-  if (!dt) return '';
-  try { return new Date(dt).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }
-  catch { return dt; }
+/* ─── OUTRO helper ─── */
+function toggleOutro(selectId, inputId) {
+  const sel = document.getElementById(selectId);
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  inp.style.display = sel.value === 'Outro…' ? 'block' : 'none';
+  if (sel.value !== 'Outro…') inp.value = '';
 }
+
+function vSelect(selectId, outroId) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return '';
+  if (sel.value === 'Outro…') return document.getElementById(outroId)?.value?.trim() || '';
+  return sel.value?.trim() || '';
+}
+
+function v(id) { return document.getElementById(id)?.value?.trim() || ''; }
+function nowStr() { return new Date().toLocaleString('pt-BR'); }
+function todayStr() { return new Date().toLocaleDateString('pt-BR'); }
 
 function pillConf(s) {
-  const map = { 'Conferido':'ok', 'Em conferência':'blue', 'Avaria parcial':'warn', 'Bloqueada':'danger', 'Na fila':'gray' };
-  return `<span class="pill pill-${map[s]||'gray'}">${s||'—'}</span>`;
+  const m={'Conferido':'ok','Em conferência':'blue','Avaria parcial':'warn','Bloqueada':'danger'};
+  return `<span class="pill pill-${m[s]||'gray'}">${s||'—'}</span>`;
 }
 function pillPre(s) {
-  const map = { 'Pré-cadastrado':'ok', 'Em conferência':'blue', 'Aguardando NF':'warn', 'Recebido':'teal' };
-  return `<span class="pill pill-${map[s]||'gray'}">${s||'—'}</span>`;
+  const m={'Pré-cadastrado':'ok','Em conferência':'blue','Aguardando NF':'warn','Recebido':'teal','RC concluído':'teal'};
+  return `<span class="pill pill-${m[s]||'gray'}">${s||'—'}</span>`;
 }
 function pillCQ(s) {
-  const map = { 'Concluído':'ok', 'Em execução':'blue', 'Na fila':'gray', 'Aguardando insumo':'warn' };
-  return `<span class="pill pill-${map[s]||'gray'}">${s||'—'}</span>`;
+  const m={'Concluído':'ok','Em execução':'blue','Na fila':'gray','Aguardando insumo':'warn','Cancelado':'danger'};
+  return `<span class="pill pill-${m[s]||'gray'}">${s||'—'}</span>`;
 }
 function pillAv(s) {
-  const map = { 'Encerrado':'ok', 'Devolvido':'ok', 'Em análise':'blue', 'Bloqueada':'danger', 'Aguardando retorno':'warn', 'Aguardando coleta':'warn', 'Em tratativa':'purple' };
-  return `<span class="pill pill-${map[s]||'gray'}">${s||'—'}</span>`;
+  const m={'Encerrado':'ok','Devolvido':'ok','Em análise':'blue','Bloqueada':'danger','Aguardando retorno':'warn','Aguardando coleta':'warn','Em tratativa':'purple','Coletado':'teal'};
+  return `<span class="pill pill-${m[s]||'gray'}">${s||'—'}</span>`;
 }
 
-// ── MODAL ────────────────────────────────────────
+/* ═══════════════ MODAL / TAB / TOAST ═══════════════ */
 function openModal(id) { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-document.querySelectorAll('.modal-overlay').forEach(el => {
-  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
-});
+document.querySelectorAll('.modal-overlay').forEach(el =>
+  el.addEventListener('click', e => { if(e.target===el) el.classList.remove('open'); }));
 
-// ── TABS ─────────────────────────────────────────
 function goTab(id, btn) {
-  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-  document.getElementById('panel-' + id).classList.add('active');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
   btn.classList.add('active');
   setTimeout(initCharts, 80);
 }
 
-// ── TOAST ────────────────────────────────────────
 function toast(msg, type='success') {
   const el = document.createElement('div');
   el.className = 'toast ' + type;
   el.textContent = msg;
   document.getElementById('toast-area').appendChild(el);
-  setTimeout(() => el.remove(), 3500);
+  setTimeout(()=>el.remove(), 3500);
 }
 </script>
-
-<!-- ══════════════════════════════════════
-  GOOGLE APPS SCRIPT — Cole este código no seu Apps Script
-  (Extensões → Apps Script na planilha Google)
-  ══════════════════════════════════════
-
-function doPost(e) {
-  const data = JSON.parse(e.postData.contents);
-  const sheet = SpreadsheetApp.getActiveSpreadsheet();
-  const tab = sheet.getSheetByName(data.sheet) || sheet.insertSheet(data.sheet);
-  const record = data.record;
-  const headers = Object.keys(record);
-  if (tab.getLastRow() === 0) tab.appendRow(headers);
-  tab.appendRow(headers.map(h => record[h] || ''));
-  return ContentService.createTextOutput(JSON.stringify({ok:true}))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-function doGet(e) {
-  if (e.parameter.action !== 'getAll') return ContentService.createTextOutput('{}');
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const result = {};
-  ['pre','conf','cq','av','dev'].forEach(name => {
-    const tab = ss.getSheetByName(name);
-    if (!tab || tab.getLastRow() < 2) { result[name] = []; return; }
-    const [headers, ...rows] = tab.getDataRange().getValues();
-    result[name] = rows.map(row => Object.fromEntries(headers.map((h,i) => [h, row[i]])));
-  });
-  return ContentService.createTextOutput(JSON.stringify(result))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-══════════════════════════════════════ -->
 </body>
 </html>
